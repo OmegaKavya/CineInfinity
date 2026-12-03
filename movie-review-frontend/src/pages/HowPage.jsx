@@ -176,9 +176,9 @@ export default function HowPage() {
                 fixes a wrong edge.
               </li>
               <li>
-                Cycles exist in real data. They are detected and broken rather
-                than hung on, but a broken cycle is a judgement call, not a
-                correct answer.
+                Cycles exist in real data. They are detected rather than hung
+                on: the entries caught in one are placed last and flagged, but
+                their position is a judgement call, not a correct answer.
               </li>
               <li>
                 Story order is one opinion. Some franchises have a defensible
