@@ -71,28 +71,43 @@ function round(value, places) {
   return Math.round(value * factor) / factor;
 }
 
+// Films in common with other reviewers before the crowd comparison is stated.
+// One or two shared films are coincidences, not a lean. The panel hides the
+// bias figure below the same number (MIN_SHARED in Signal.jsx).
+const MIN_SHARED = 3;
+
 /**
  * A one-line reading of the numbers, so the panel says something rather than
  * leaving the visitor to interpret a histogram. The thresholds are
  * deliberately wide: a bias of 0.2 is noise, not a personality.
+ *
+ * The crowd clause needs MIN_SHARED films in common. It used to be added on
+ * one shared film, while the panel hid the figure it came from, and a rater
+ * with nothing shared got the broken sentence "You are and you rate...".
  */
-function verdict({ total, bias, spreadValue }) {
+function verdict({ total, bias, spreadValue, comparedOn = 0 }) {
   if (!total) return "No ratings yet. Review something and this fills in.";
   if (total < 3) return "Too few ratings to read much into yet.";
 
-  const parts = [];
-  if (bias !== null && Math.abs(bias) >= 0.5) {
-    parts.push(bias > 0 ? "more generous than the crowd" : "harder to please than the crowd");
-  } else if (bias !== null) {
-    parts.push("broadly in line with the crowd");
+  let crowd = null;
+  if (bias !== null && comparedOn >= MIN_SHARED) {
+    if (Math.abs(bias) >= 0.5) {
+      crowd = bias > 0 ? "more generous than the crowd" : "harder to please than the crowd";
+    } else {
+      crowd = "broadly in line with the crowd";
+    }
   }
 
+  let range = null;
   if (spreadValue !== null) {
-    if (spreadValue < 1.2) parts.push("and you rate within a narrow band");
-    else if (spreadValue > 2.4) parts.push("and you use the whole scale");
+    if (spreadValue < 1.2) range = "rate within a narrow band";
+    else if (spreadValue > 2.4) range = "use the whole scale";
   }
 
-  return parts.length ? `You are ${parts.join(", ")}.` : "A steady rater.";
+  if (crowd && range) return `You are ${crowd}, and you ${range}.`;
+  if (crowd) return `You are ${crowd}.`;
+  if (range) return `You ${range}.`;
+  return "A steady rater.";
 }
 
 function buildSignal({ reviews, pairs }) {
@@ -123,7 +138,7 @@ function buildSignal({ reviews, pairs }) {
     decades: Object.entries(decades)
       .map(([decade, count]) => ({ decade: Number(decade), count }))
       .sort((a, b) => a.decade - b.decade),
-    verdict: verdict({ total: ratings.length, bias: div.bias, spreadValue }),
+    verdict: verdict({ total: ratings.length, bias: div.bias, spreadValue, comparedOn: div.count }),
   };
 }
 

@@ -96,10 +96,23 @@ test("a clearly generous rater is described as one", () => {
   assert.match(s.verdict, /more generous/);
 });
 
-test("too few ratings is said plainly instead of being read into", () => {
+test("too little evidence is said plainly instead of being read into", () => {
   const s = buildSignal({
     reviews: reviews([10]),
     pairs: [{ movieId: "a", mine: 10, crowdMean: 4, crowdCount: 9 }],
   });
   assert.match(s.verdict, /Too few/);
+
+  // Enough ratings, but fewer than three films in common with anyone: one
+  // coincidence is not a lean, so the crowd is not mentioned at all.
+  const oneShared = buildSignal({
+    reviews: reviews([9, 9, 8]),
+    pairs: [{ movieId: "a", mine: 9, crowdMean: 5, crowdCount: 9 }],
+  });
+  assert.equal(oneShared.comparedOn, 1);
+  assert.equal(oneShared.verdict, "You rate within a narrow band.");
+
+  // Nothing shared at all: still one well-formed sentence.
+  const noneShared = buildSignal({ reviews: reviews([9, 9, 8]), pairs: [] });
+  assert.equal(noneShared.verdict, "You rate within a narrow band.");
 });
