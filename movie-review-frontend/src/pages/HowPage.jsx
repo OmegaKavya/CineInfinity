@@ -146,7 +146,8 @@ export default function HowPage() {
               {state.drawn.nodes.length} entries on the spine, {state.drawn.edges.length}{' '}
               edges, {state.fetched} fetched before the cap.
               {state.hidden > 0 && ` ${state.hidden} recaps and shorts are classified and left out.`}
-              {state.cycles > 0 && ` ${state.cycles} cyclic edges were detected and broken.`}
+              {state.cycles > 0 &&
+                ` ${state.cycles} ${state.cycles === 1 ? 'entry sits' : 'entries sit'} in a cycle in AniList's relation data, so ${state.cycles === 1 ? 'it is' : 'they are'} placed last and that part of the order is a guess.`}
               {state.failed > 0 &&
                 ` ${state.failed} failed to load, so part of the franchise is missing; choose it again to retry.`}
             </p>
