@@ -9,9 +9,11 @@ import { describe, it, expect } from 'vitest';
 import {
   classify,
   collectFranchise,
+  placementReasons,
   storyOrder,
   watchOrders,
 } from './franchiseGraph';
+import { drawableFranchise } from './graphLayout';
 
 /**
  * A miniature franchise with the property that makes this feature necessary:
@@ -211,5 +213,107 @@ describe('watchOrders', () => {
     const graph = await collectFranchise(1, fetchEntry);
     const { story } = watchOrders(graph, 1);
     expect(story).toHaveLength(5);
+  });
+});
+
+describe('placementReasons', () => {
+  const entry = (id, title, year, relations = [], extra = {}) => ({
+    id, title, format: 'TV', startDate: { year, month: 1 },
+    relations: relations.map(([relationType, to, name]) =>
+      ({ id: to, relationType, type: 'ANIME', title: name })),
+    ...extra,
+  });
+  const reasons = async (entries, seed = 1) => {
+    const all = Object.fromEntries(entries.map((e) => [e.id, e]));
+    const graph = await collectFranchise(seed, async (id) => all[id]);
+    const found = placementReasons(graph, watchOrders(graph, seed));
+    return Object.fromEntries([...found].map(([id, reason]) => [all[id].title, reason.text]));
+  };
+
+  it('names the prequel or sequel link that holds an entry in place', async () => {
+    // Each link is stated from one end only: by the later entry for the first,
+    // by the earlier entry for the second.
+    expect(await reasons([
+      entry(1, 'Middle', 2009, [['PREQUEL', 2], ['SEQUEL', 3]]),
+      entry(2, 'Early', 2016),
+      entry(3, 'Late', 2012),
+    ])).toEqual({
+      Early: 'Prequel to Middle on AniList, so it comes before it.',
+      Middle: 'Sequel to Early on AniList, so it comes after it.',
+      Late: 'Sequel to Middle on AniList, so it comes after it.',
+    });
+  });
+
+  it('says plainly when no link places an entry, and what does', async () => {
+    const found = await reasons([
+      entry(1, 'Series', 2009, [['SIDE_STORY', 2], ['ALTERNATIVE', 3], ['SUMMARY', 4], ['SEQUEL', 6], ['ALTERNATIVE', 5]]),
+      entry(2, 'Side', 2010),
+      entry(3, 'Other', 2011),
+      entry(4, 'Digest', 2012),
+      entry(5, 'Film', null, [], { status: 'NOT_YET_RELEASED' }),
+      entry(6, 'Next', 2013),
+    ]);
+
+    expect(found.Other).toBe(
+      'No prequel or sequel link to another entry listed here places it. It is placed by release date.');
+    expect(found.Side).toBe(
+      'AniList lists it as a side story of Series, which does not set its position. ' +
+      'As a side story it sorts behind main entries, then by release date.');
+    expect(found.Digest).toBe(
+      'No prequel or sequel link to another entry listed here places it. ' +
+      'As a recap it sorts behind main entries, then by release date.');
+    expect(found.Film).toBe(
+      'No prequel or sequel link to another entry listed here places it. ' +
+      'It is not out yet, so release date puts it late.');
+  });
+
+  it('names a prequel that is not listed instead of claiming a date placed it', async () => {
+    const chain = [1, 2, 3, 4, 5].map((id) => entry(
+      id, `Part ${id}`, 2000 + id,
+      [['PREQUEL', id + 1, `Part ${id + 1}`]]
+    ));
+    const found = await reasons([...chain, entry(6, 'Part 6', 2006)]);
+
+    expect(found['Part 5']).toBe(
+      'Prequel to Part 4 on AniList, so it comes before it. ' +
+      'AniList also lists a prequel, Part 6, that is not listed here.');
+
+    const alone = await reasons([
+      entry(1, 'Series', 2009, [['SIDE_STORY', 2]]),
+      entry(2, 'Spin', 2010, [['PREQUEL', 3]]),
+    ]);
+    expect(alone.Spin).toContain('AniList says its prequel is not listed here, so its place is approximate.');
+  });
+
+  it('calls the place a guess where the links contradict each other', async () => {
+    const found = await reasons([
+      entry(1, 'Left', 2009, [['PREQUEL', 2]]),
+      entry(2, 'Right', 2010, [['PREQUEL', 1]]),
+    ]);
+
+    expect(found.Left).toBe(
+      'Links on AniList contradict each other here or just before, so its place is a guess.');
+  });
+
+  it('agrees with every arrow the graph draws', async () => {
+    const graph = await collectFranchise(1, fetchEntry);
+    const orders = watchOrders(graph, 1);
+    const found = placementReasons(graph, orders);
+    const { drawn } = drawableFranchise(graph, orders);
+    const arrows = drawn.edges.filter((e) => e.type !== 'SIDE_STORY');
+    expect(arrows.length).toBeGreaterThan(0);
+
+    for (const node of drawn.nodes) {
+      const into = arrows.filter((e) => e.to === node.id).map((e) => e.from);
+      const from = arrows.filter((e) => e.from === node.id).map((e) => e.to);
+      const { text, other } = found.get(node.id);
+      if (into.length) {
+        expect(text).toMatch(/^Sequel to /);
+        expect(into).toContain(other);
+      } else if (from.length) {
+        expect(text).toMatch(/^Prequel to /);
+        expect(from).toContain(other);
+      }
+    }
   });
 });

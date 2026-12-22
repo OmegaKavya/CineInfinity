@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchEntry } from '../api/anilist';
 import { readableError, visitorError } from '../api/client';
-import { collectFranchise, unreleased, watchOrders } from '../lib/franchiseGraph';
+import { collectFranchise, placementReasons, unreleased, watchOrders } from '../lib/franchiseGraph';
 import { drawableFranchise, notOut, releasedLater } from '../lib/graphLayout';
 import FranchiseGraph from './FranchiseGraph';
 import PosterImage from './PosterImage';
@@ -34,6 +34,9 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
   // The laid-out graph, kept beside the orders so the Graph tab is drawn from
   // the same traversal as the lists rather than a second one.
   const [drawing, setDrawing] = useState(null);
+  const [reasons, setReasons] = useState(null);
+  // Entries whose "why is this here" is open.
+  const [explained, setExplained] = useState(() => new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -49,6 +52,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     setError('');
     setOrders(null);
     setDrawing(null);
+    setExplained(new Set());
 
     collectFranchise(animeId, fetchEntry)
       .then((graph) => {
@@ -61,6 +65,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         }
         const resolved = watchOrders(graph, animeId);
         setOrders(resolved);
+        setReasons(placementReasons(graph, resolved));
         setDrawing(drawableFranchise(graph, resolved).drawn);
       })
       .catch((err) => {
@@ -85,6 +90,12 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
       document.title = 'CineInfinity';
     };
   }, [namedSeries]);
+
+  const toggleReason = (id) => setExplained((open) => {
+    const next = new Set(open);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
 
   if (!anime) return null;
 
@@ -261,6 +272,32 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
                     ? ` · released ${ordinal(releasePlace.get(entry.id) + 1)} of the ${orders.release.length} listed here`
                     : ''}
                 </small>
+                {/* Release order is by date alone, so there is no link to name. */}
+                {view !== 'release' && reasons?.has(entry.id) && (
+                  <>
+                    <button
+                      type="button"
+                      className="watch-order__why"
+                      aria-expanded={explained.has(entry.id)}
+                      aria-controls={`why-${entry.id}`}
+                      // Which row, for someone moving between the buttons alone.
+                      aria-label={`Why is this here? ${entry.title}`}
+                      onClick={() => toggleReason(entry.id)}
+                    >
+                      Why is this here?
+                    </button>
+                    <span
+                      id={`why-${entry.id}`}
+                      className="watch-order__reason"
+                      hidden={!explained.has(entry.id)}
+                    >
+                      {reasons.get(entry.id).text}
+                      {reasons.get(entry.id).other !== undefined &&
+                        !list.some((other) => other.id === reasons.get(entry.id).other) &&
+                        ' That entry is not shown in this view.'}
+                    </span>
+                  </>
+                )}
               </span>
             </li>
           ))}

@@ -72,6 +72,8 @@ function toEntry(media) {
       id: edge.node.id,
       relationType: edge.relationType,
       type: edge.node.type,
+      // Names a related entry that was not traced. Absent from older servers.
+      title: edge.node.title?.english || edge.node.title?.romaji,
     })),
   };
 }

@@ -179,6 +179,22 @@ function compareRelease(a, b) {
 }
 
 /**
+ * The prequel and sequel edges as [earlier, later] pairs. A PREQUEL edge from A
+ * says the target comes before A; a SEQUEL edge says it comes after. Relations
+ * are listed from both sides, so each pair is given once.
+ */
+function spineLinks(edges) {
+  const links = new Map();
+  for (const edge of edges) {
+    if (!SPINE.has(edge.type)) continue;
+    const [earlier, later] =
+      edge.type === 'PREQUEL' ? [edge.to, edge.from] : [edge.from, edge.to];
+    links.set(`${earlier}->${later}`, [earlier, later]);
+  }
+  return [...links.values()];
+}
+
+/**
  * Chronological story order, by topological sort of the prequel/sequel DAG.
  *
  * Kahn's algorithm, with ties broken by release date so the result is stable
@@ -195,18 +211,7 @@ export function storyOrder({ entries, edges }, options = {}) {
   const successors = new Map(ids.map((id) => [id, []]));
   const indegree = new Map(ids.map((id) => [id, 0]));
 
-  // Normalise to "earlier -> later". A PREQUEL edge from A says the target
-  // comes before A; a SEQUEL edge says it comes after.
-  const ordered = new Set();
-  for (const edge of edges) {
-    if (!SPINE.has(edge.type)) continue;
-    const [earlier, later] =
-      edge.type === 'PREQUEL' ? [edge.to, edge.from] : [edge.from, edge.to];
-
-    const key = `${earlier}->${later}`;
-    if (ordered.has(key)) continue; // relations are listed from both sides
-    ordered.add(key);
-
+  for (const [earlier, later] of spineLinks(edges)) {
     successors.get(earlier).push(later);
     indegree.set(later, indegree.get(later) + 1);
   }
@@ -319,4 +324,73 @@ export function watchOrders(graph, seedId) {
     failed: graph.failed,
     cut: graph.cut ?? [],
   };
+}
+
+const KIND_NAME = { side: 'side story', recap: 'recap', promo: 'promo' };
+
+/** What orders an entry that no link does, in the terms storyOrder sorts by. */
+function unlinkedRule(entry) {
+  if (KIND_NAME[entry.kind]) {
+    return `As a ${KIND_NAME[entry.kind]} it sorts behind main entries, then by release date.`;
+  }
+  if (unreleased(entry)) return 'It is not out yet, so release date puts it late.';
+  if (!entry.startDate?.year) return 'It has no release date, so it is placed late.';
+  return 'It is placed by release date.';
+}
+
+/**
+ * Why each entry sits where it does in story order, read from the same links
+ * the sort used. A link is named only if the sort obeyed it.
+ *
+ * @returns {Map<number, {text:string, other?:number}>} `other` is the entry the
+ *   sentence names, when it is one of those listed.
+ */
+export function placementReasons(graph, orders) {
+  const place = new Map(orders.story.map((entry, i) => [entry.id, i]));
+  const title = new Map(orders.story.map((entry) => [entry.id, entry.title]));
+  const earlier = new Map();
+  const later = new Map();
+  for (const [a, b] of spineLinks(graph.edges)) {
+    earlier.set(b, [...(earlier.get(b) || []), a]);
+    later.set(a, [...(later.get(a) || []), b]);
+  }
+  const sideStoryOf = new Map(
+    graph.edges.filter((e) => e.type === 'SIDE_STORY').map((e) => [e.to, e.from])
+  );
+  const inPlace = (a, b) => place.get(a) - place.get(b);
+
+  return new Map(orders.story.map((entry) => {
+    const { id } = entry;
+    const missing = (entry.relations || []).find(
+      (r) => r.relationType === 'PREQUEL' && r.type === 'ANIME' && !place.has(r.id)
+    );
+    const unlisted = missing
+      ? ` AniList also lists a prequel${missing.title ? `, ${missing.title},` : ''} that is not listed here.`
+      : '';
+
+    if (orders.cycles.includes(id)) {
+      return [id, {
+        text: `Links on AniList contradict each other here or just before, so its place is a guess.${unlisted}`,
+      }];
+    }
+    // The last of its prequels is the one it had to wait for.
+    const after = (earlier.get(id) || []).sort(inPlace).at(-1);
+    if (after !== undefined) {
+      return [id, { text: `Sequel to ${title.get(after)} on AniList, so it comes after it.${unlisted}`, other: after }];
+    }
+    const before = (later.get(id) || []).sort(inPlace)[0];
+    if (before !== undefined) {
+      return [id, { text: `Prequel to ${title.get(before)} on AniList, so it comes before it.${unlisted}`, other: before }];
+    }
+
+    const parent = sideStoryOf.get(id);
+    const lead = parent !== undefined
+      ? `AniList lists it as a side story of ${title.get(parent)}, which does not set its position.`
+      : 'No prequel or sequel link to another entry listed here places it.';
+    // A missing prequel also ranks it behind others of its kind.
+    const rule = missing
+      ? `AniList says its prequel${missing.title ? `, ${missing.title},` : ''} is not listed here, so its place is approximate.`
+      : unlinkedRule(entry);
+    return [id, { text: `${lead} ${rule}`, other: parent }];
+  }));
 }

@@ -290,4 +290,26 @@ describe('WatchOrder', () => {
     expect(screen.getByText('In this list, release order and story order agree.'))
       .toBeInTheDocument();
   });
+
+  it('explains an entry on request, and says when the named entry is hidden', async () => {
+    await show({
+      1: entry(1, 'Series', { year: 2009, month: 1 }, [['SIDE_STORY', 2]]),
+      2: entry(2, 'Extra', { year: 2010, month: 1 }, [['SEQUEL', 3]]),
+      3: entry(3, 'Finale', { year: 2011, month: 1 }),
+    });
+    const why = screen.getByRole('button', { name: 'Why is this here? Finale' });
+    expect(why).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(why);
+    const reason = document.getElementById(why.getAttribute('aria-controls'));
+    expect(reason).toBeVisible();
+    expect(reason).toHaveTextContent('Sequel to Extra on AniList, so it comes after it.');
+    expect(reason).not.toHaveTextContent('not shown in this view');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Essential only' }));
+    expect(document.getElementById('why-3')).toHaveTextContent('That entry is not shown in this view.');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Release order' }));
+    expect(screen.queryByRole('button', { name: /Why is this here/ })).toBeNull();
+  });
 });
