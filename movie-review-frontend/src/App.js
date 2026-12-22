@@ -39,10 +39,15 @@ export default function App() {
   // The navbar never unmounts, so a lookup still pending when the visitor
   // moves to another page has to be retired here or it would pull them back.
   const { key: visit } = useLocation();
+  const search = useMovieSearch({ onFound: (imdbID) => navigate(`/film/${imdbID}`) });
+  const { clearError } = search;
   useEffect(() => {
     retireChoices();
+    // A failed search was about the page it was made from.
+    clearError();
+    // Only a change of page: clearError is a new function on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visit]);
-  const search = useMovieSearch({ onFound: (imdbID) => navigate(`/film/${imdbID}`) });
 
   // Firebase reports null before it has restored a session. Rendering the
   // signed-out view during that window flashed the login state on every load
