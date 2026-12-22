@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, readableError } from '../api/client';
 import { useDebounce } from './useDebounce';
 
@@ -32,7 +32,7 @@ function mayGuessByTitle(error) {
  * across updates, so pressing Enter could open whatever film now happened to
  * sit at the remembered position.
  */
-export function useMovieSearch() {
+export function useMovieSearch({ onFound } = {}) {
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -46,6 +46,10 @@ export function useMovieSearch() {
 
   // Monotonic request counter: only the most recent response may apply.
   const requestId = useRef(0);
+  // The same for title searches, which take the visitor to a page: an earlier
+  // one answering late, or one whose search box has gone, must not.
+  const lookupId = useRef(0);
+  useEffect(() => () => { lookupId.current += 1; }, []);
 
   const fetchSuggestions = useCallback(async (text) => {
     const trimmed = text.trim();
@@ -106,28 +110,41 @@ export function useMovieSearch() {
     setShowSuggestions(false);
   }, [cancelFetch]);
 
-  const openMovie = useCallback(
-    async (imdbID) => {
+  /** Load one film by id, for the page that shows it. */
+  const openMovie = useCallback(async (imdbID) => {
+    setSearching(true);
+    try {
+      const { data } = await api.get('/movies/omdb/details', {
+        params: { imdbID },
+      });
+      setMovie(data);
+      setError('');
+    } catch (err) {
+      setError(readableError(err, 'Could not load that film.'));
+    } finally {
+      setSearching(false);
+    }
+  }, []);
+
+  const clearBox = useCallback(() => {
+    setQuery('');
+    setSuggestions([]);
+    setSuggestionsError('');
+    setShowSuggestions(false);
+    setActiveIndex(-1);
+  }, []);
+
+  /** A picked suggestion already names its film, so nothing is fetched here. */
+  const selectSuggestion = useCallback(
+    (imdbID) => {
       dropSuggestions();
-      setSearching(true);
-      try {
-        const { data } = await api.get('/movies/omdb/details', {
-          params: { imdbID },
-        });
-        setMovie(data);
-        setError('');
-      } catch (err) {
-        setError(readableError(err, 'Could not load that film.'));
-      } finally {
-        setSearching(false);
-        setQuery('');
-        setSuggestions([]);
-        setSuggestionsError('');
-        setShowSuggestions(false);
-        setActiveIndex(-1);
-      }
+      lookupId.current += 1;
+      clearBox();
+      setSearching(false);
+      setError('');
+      onFound?.(imdbID);
     },
-    [dropSuggestions]
+    [dropSuggestions, clearBox, onFound]
   );
 
   const searchByTitle = useCallback(async () => {
@@ -137,64 +154,27 @@ export function useMovieSearch() {
       return;
     }
     dropSuggestions();
+    const id = ++lookupId.current;
     setSearching(true);
     try {
       const { data } = await api.get(`/movies/omdb/${encodeURIComponent(trimmed)}`);
-      if (data?.Title) {
-        setMovie(data);
+      if (id !== lookupId.current) return;
+      if (data?.imdbID) {
         setError('');
+        onFound?.(data.imdbID);
       } else {
-        setMovie(null);
         setError('No film by that name. Try a different spelling.');
       }
     } catch (err) {
-      setMovie(null);
+      if (id !== lookupId.current) return;
       setError(readableError(err, 'The search failed.'));
     } finally {
-      setSearching(false);
-      setQuery('');
-      setSuggestions([]);
-      setSuggestionsError('');
-      setShowSuggestions(false);
-      setActiveIndex(-1);
-    }
-  }, [query, dropSuggestions]);
-
-  /**
-   * Open a film given its title, and its year where the catalogue knows it.
-   *
-   * The catalogue rows come from TMDb, but reviews are keyed by IMDb id, so
-   * selecting a poster has to resolve the title through OMDb first.
-   *
-   * The year is not optional decoration. Titles are reused: OMDb answers
-   * "The Lion King" with the 1994 film (tt0110357) and "Aladdin" with the
-   * 1992 one, so clicking either 2019 poster opened the wrong film and any
-   * review written there was filed against the wrong IMDb id. TMDb gives us
-   * the year on every card; passing it through is the whole fix.
-   */
-  const openMovieByTitle = useCallback(
-    async (title, year) => {
-      if (!title) return;
-      dropSuggestions();
-      setSearching(true);
-      try {
-        const { data } = await api.get(`/movies/omdb/${encodeURIComponent(title)}`, {
-          params: year ? { year } : undefined,
-        });
-        if (data?.Title) {
-          setMovie(data);
-          setError('');
-        } else {
-          setError(`Could not find "${title}" in the review database.`);
-        }
-      } catch (err) {
-        setError(readableError(err, `Could not open "${title}".`));
-      } finally {
+      if (id === lookupId.current) {
         setSearching(false);
+        clearBox();
       }
-    },
-    [dropSuggestions]
-  );
+    }
+  }, [query, dropSuggestions, clearBox, onFound]);
 
   /**
    * Resolve a catalogue card to its IMDb id without opening it.
@@ -203,6 +183,9 @@ export function useMovieSearch() {
    * by IMDb id. With routing, the caller needs the id to navigate to an
    * address rather than needing the film placed into this hook's state, so
    * this returns the film instead of storing it.
+   *
+   * The year matters: titles are reused, and OMDb asked for "The Lion King"
+   * alone answers with the 1994 film.
    *
    * TMDb's id is tried first because it names one film exactly. The title and
    * year are a guess, used only when the server answers that TMDb has no IMDb
@@ -276,7 +259,7 @@ export function useMovieSearch() {
         case 'Enter':
           event.preventDefault();
           if (activeIndex >= 0 && suggestions[activeIndex]) {
-            openMovie(suggestions[activeIndex].imdbID);
+            selectSuggestion(suggestions[activeIndex].imdbID);
           } else {
             searchByTitle();
           }
@@ -289,7 +272,7 @@ export function useMovieSearch() {
           break;
       }
     },
-    [activeIndex, suggestions, openMovie, searchByTitle]
+    [activeIndex, suggestions, selectSuggestion, searchByTitle]
   );
 
   return {
@@ -304,7 +287,7 @@ export function useMovieSearch() {
     onQueryChange,
     onKeyDown,
     openMovie,
-    openMovieByTitle,
+    selectSuggestion,
     resolveByTitle,
     searchByTitle,
     setShowSuggestions,

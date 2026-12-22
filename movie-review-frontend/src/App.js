@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Signature from './components/Signature';
 import AuthError from './components/AuthError';
@@ -10,6 +10,7 @@ import HowPage from './pages/HowPage';
 import YouPage from './pages/YouPage';
 import { useAuth } from './context/AuthContext';
 import { useMovieSearch } from './hooks/useMovieSearch';
+import SearchNotice from './components/SearchNotice';
 import './App.css';
 
 /**
@@ -23,11 +24,18 @@ import './App.css';
  * reviews and the watch-order resolver are open to everyone, because a
  * visitor who has to sign in to see anything does not sign in.
  */
+/** Keyed by id, so one film's state and late responses never reach the next. */
+function FilmRoute() {
+  const { imdbID } = useParams();
+  return <FilmPage key={imdbID} />;
+}
+
 export default function App() {
   const { loading } = useAuth();
   // The navbar's search is its own, independent of whatever a page is doing,
   // so typing in it never disturbs the film being read.
-  const search = useMovieSearch();
+  const navigate = useNavigate();
+  const search = useMovieSearch({ onFound: (imdbID) => navigate(`/film/${imdbID}`) });
 
   // Firebase reports null before it has restored a session. Rendering the
   // signed-out view during that window flashed the login state on every load
@@ -47,7 +55,7 @@ export default function App() {
 
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/film/:imdbID" element={<main className="app-main app-main--page"><FilmPage /></main>} />
+        <Route path="/film/:imdbID" element={<main className="app-main app-main--page"><FilmRoute /></main>} />
         <Route path="/anime/:id" element={<AnimePage />} />
         <Route path="/search" element={<main className="app-main app-main--page"><SearchPage /></main>} />
         <Route path="/how" element={<main className="app-main app-main--page"><HowPage /></main>} />
@@ -61,6 +69,8 @@ export default function App() {
           }
         />
       </Routes>
+
+      <SearchNotice search={search} />
 
       {/* The signature is in the shell rather than on the home page, so every
           address signs itself: a shared watch order is a real URL and is just

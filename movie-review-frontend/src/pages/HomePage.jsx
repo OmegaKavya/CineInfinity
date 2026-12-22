@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import Hero from '../components/Hero';
 import Catalogue from '../components/Catalogue';
 import Trending from '../components/Trending';
+import SearchNotice from '../components/SearchNotice';
 import { useAuth } from '../context/AuthContext';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { useMovieSearch } from '../hooks/useMovieSearch';
@@ -15,7 +16,7 @@ import { useMovieSearch } from '../hooks/useMovieSearch';
 export default function HomePage() {
   const { user, signIn } = useAuth();
   const navigate = useNavigate();
-  const search = useMovieSearch();
+  const search = useMovieSearch({ onFound: (imdbID) => navigate(`/film/${imdbID}`) });
 
   const hollywood = useCatalogue('hollywood');
   const bollywood = useCatalogue('bollywood');
@@ -36,14 +37,7 @@ export default function HomePage() {
       <Hero search={search} signedIn={Boolean(user)} onSignIn={signIn} />
 
       <main className="app-main">
-        {/* Fixed to the viewport: the card that was pressed can be far below
-            the top of the page. */}
-        {search.error && (
-          <div className="home-notice" role="alert">
-            <p>{search.error}</p>
-            <button type="button" onClick={search.clearError}>Dismiss</button>
-          </div>
-        )}
+        <SearchNotice search={search} />
 
         <Trending />
 

@@ -123,7 +123,7 @@ everyone for an hour.
 ## Tests
 
 ```bash
-cd movie-review-frontend && npm test    # 178
+cd movie-review-frontend && npm test    # 185
 cd movie-review-backend  && npm test    # 126
 ```
 

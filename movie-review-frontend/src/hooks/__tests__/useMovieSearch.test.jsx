@@ -241,25 +241,12 @@ describe('keyboard', () => {
   });
 });
 
-describe('opening a film', () => {
-  it('passes the year through so a reused title resolves correctly', async () => {
-    api.get.mockResolvedValue({ data: { Title: 'The Lion King', imdbID: 'tt6105098' } });
-    const { result } = renderHook(() => useMovieSearch());
-
-    await act(async () => {
-      await result.current.openMovieByTitle('The Lion King', '2019');
-    });
-
-    const [path, config] = api.get.mock.calls[0];
-    expect(path).toBe('/movies/omdb/The%20Lion%20King');
-    expect(config.params).toEqual({ year: '2019' });
-  });
-
+describe('resolving a catalogue card', () => {
   it('omits the year when the catalogue did not supply one', async () => {
     api.get.mockResolvedValue({ data: { Title: 'Tenet' } });
     const { result } = renderHook(() => useMovieSearch());
 
-    await act(async () => { await result.current.openMovieByTitle('Tenet'); });
+    await act(async () => { await result.current.resolveByTitle('Tenet'); });
     expect(api.get.mock.calls[0][1].params).toBeUndefined();
   });
 
@@ -267,13 +254,12 @@ describe('opening a film', () => {
     api.get.mockResolvedValue({ data: { Response: 'False' } });
     const { result } = renderHook(() => useMovieSearch());
 
-    await act(async () => { await result.current.openMovieByTitle('Nonexistent Film'); });
+    let film;
+    await act(async () => { film = await result.current.resolveByTitle('Nonexistent Film'); });
+    expect(film).toBeNull();
     expect(result.current.error).toMatch(/could not find/i);
-    expect(result.current.movie).toBeNull();
   });
-});
 
-describe('resolving a catalogue card', () => {
   it('uses the TMDb id when there is one, and never asks by title', async () => {
     api.get.mockResolvedValue({ data: { Title: 'Twin', imdbID: 'tt1000001' } });
     const { result } = renderHook(() => useMovieSearch());

@@ -21,7 +21,7 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
     activeIndex,
     onQueryChange,
     onKeyDown,
-    openMovie,
+    selectSuggestion,
     setShowSuggestions,
   } = search;
 
@@ -80,7 +80,7 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
               role="option"
               aria-selected={index === activeIndex}
               className={`suggestion-item ${index === activeIndex ? 'active' : ''}`}
-              onMouseDown={() => openMovie(suggestion.imdbID)}
+              onMouseDown={() => selectSuggestion(suggestion.imdbID)}
             >
               {suggestion.poster ? (
                 <img

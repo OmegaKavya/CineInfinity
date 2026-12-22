@@ -290,7 +290,7 @@ body.dark-mode .navbar-search {
   scrollbar-width: thin;
 }
 
-.home-notice {
+.search-notice {
   position: fixed;
   left: 50%;
   bottom: 1.25rem;
@@ -308,11 +308,11 @@ body.dark-mode .navbar-search {
   z-index: 1100;
 }
 
-.home-notice p {
+.search-notice p {
   margin: 0;
 }
 
-.home-notice button {
+.search-notice button {
   flex: none;
   background: none;
   color: #fff;

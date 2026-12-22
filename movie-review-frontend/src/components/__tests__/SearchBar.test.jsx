@@ -16,7 +16,7 @@ const base = {
   activeIndex: -1,
   onQueryChange: vi.fn(),
   onKeyDown: vi.fn(),
-  openMovie: vi.fn(),
+  selectSuggestion: vi.fn(),
   setShowSuggestions: vi.fn(),
 };
 
@@ -63,8 +63,9 @@ describe('SearchBar with a slow request', () => {
   afterEach(() => vi.useRealTimers());
 
   let search;
+  const onFound = vi.fn();
   function Harness() {
-    search = useMovieSearch();
+    search = useMovieSearch({ onFound });
     return <SearchBar search={search} />;
   }
 
@@ -93,8 +94,7 @@ describe('SearchBar with a slow request', () => {
 
   it('does not open an error box after a film was opened meanwhile', async () => {
     const opens = [
-      () => search.openMovie('tt0000001'),
-      () => search.openMovieByTitle('Dune'),
+      () => search.selectSuggestion('tt0000001'),
       () => search.resolveByTitle('Dune'),
       () => search.searchByTitle(),
     ];
@@ -131,13 +131,12 @@ describe('SearchBar with a slow request', () => {
     fireEvent.change(box, { target: { value: 'dune' } });
     await wait(350);
 
-    api.get.mockResolvedValue({ data: { Title: 'Dune', imdbID: 'tt0000001' } });
     const option = screen.getByRole('option');
     await act(async () => {
       fireEvent.mouseDown(option);
       fireEvent.blur(box);
     });
 
-    expect(api.get).toHaveBeenLastCalledWith('/movies/omdb/details', { params: { imdbID: 'tt0000001' } });
+    expect(onFound).toHaveBeenCalledWith('tt0000001');
   });
 });
