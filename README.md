@@ -94,9 +94,9 @@ movie-review-backend      Express + MongoDB
 
 Anime data goes through the backend too. AniList needs no key and is the only
 source carrying the relation edges, but it rate-limits per client IP, so the
-browser sends one of three named operations to `POST /api/anilist/graphql` and
+browser sends one of four named operations to `POST /api/anilist/graphql` and
 the server forwards it, caches the answer for an hour and limits each caller
-to 120 requests per 15 minutes. Film data goes through the backend as well,
+to 120 requests per 15 minutes, with title searches counted apart at 60. Film data goes through the backend as well,
 which holds the OMDb and TMDb keys.
 
 Browsing is open. Authentication guards only what it must, which is writing a
@@ -123,8 +123,8 @@ everyone for an hour.
 ## Tests
 
 ```bash
-cd movie-review-frontend && npm test    # 203
-cd movie-review-backend  && npm test    # 126
+cd movie-review-frontend && npm test    # 209
+cd movie-review-backend  && npm test    # 131
 ```
 
 The backend suite includes the review API end to end, real HTTP against real

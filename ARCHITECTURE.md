@@ -26,7 +26,7 @@ flowchart LR
     FE -->|axios| API[Express API on Render]
 
     API --> CORS[Origin allowlist]
-    API --> RL[Rate limiter: 300/15min, 20/15min on auth, 120/15min on AniList]
+    API --> RL[Rate limiter: 300/15min, 20/15min on auth, 120/15min on AniList, 60/15min on AniList title searches]
     API --> CACHE[TTL cache with single-flight]
 
     CACHE --> OMDB[OMDb: film details]
@@ -120,13 +120,13 @@ Both the Firebase credential and the Mongo connection previously called `process
 
 `GET /health` returns 200 when every subsystem is up and 503 otherwise, naming which subsystem is down and its state; the reason goes to the server log, not the public response, because a database error can name the cluster.
 
-**AniList is proxied, not called from the browser.** It rate-limits per client IP; from the browser the client is the visitor, and the refusal arrives as an opaque CORS error because a 429 carries no CORS headers. Proxied, it is one budget, cached for an hour across all viewers, and only three named operations are forwarded so the server is not an open GraphQL relay.
+**AniList is proxied, not called from the browser.** It rate-limits per client IP; from the browser the client is the visitor, and the refusal arrives as an opaque CORS error because a 429 carries no CORS headers. Proxied, it is one budget, cached for an hour across all viewers, and only four named operations are forwarded so the server is not an open GraphQL relay.
 
 ---
 
 ## 6. Quality Assurance
 
-**329 automated tests**: 203 frontend (Vitest), 126 backend (`node:test`).
+**340 automated tests**: 209 frontend (Vitest), 131 backend (`node:test`).
 
 The backend suite includes the review API end to end, real HTTP against real handlers and real Mongoose on an in-memory MongoDB, with only Firebase stubbed. It requires no keys and nothing provisioned.
 
