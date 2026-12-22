@@ -78,6 +78,8 @@
    light ink. Scrolled, it becomes the theme's veil and they follow the page. */
 .navbar:not(.navbar-scrolled) .navbar-links {
   --ink: #fff;
+  /* The current page's underline, light enough for the dark bar. */
+  --accent: #ff5ca8;
   color: var(--ink);
 }
 
