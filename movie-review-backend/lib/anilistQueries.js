@@ -7,14 +7,17 @@
  * lives here.
  *
  * These must stay in step with the shapes the frontend reads in
- * src/api/anilist.js. The field list is shared between all three, so a field
- * added for one is available to the others.
+ * src/api/anilist.js. The full field list is shared by popular, search and
+ * entry, so a field added for one is available to the others. Suggestions are
+ * asked for while a title is being typed, so they carry only what a list of
+ * choices shows.
  */
 
 const MEDIA_FIELDS = `
   id
   title { romaji english }
   format
+  status
   episodes
   startDate { year month }
   averageScore
@@ -24,7 +27,7 @@ const MEDIA_FIELDS = `
   siteUrl
   genres
   tags { name rank isGeneralSpoiler isMediaSpoiler }
-  relations { edges { relationType node { id type } } }
+  relations { edges { relationType node { id type title { romaji english } } } }
 `;
 
 module.exports = {
@@ -38,6 +41,19 @@ module.exports = {
   search: `query ($search: String, $perPage: Int) {
     Page(perPage: $perPage) {
       media(type: ANIME, search: $search, sort: SEARCH_MATCH, isAdult: false) { ${MEDIA_FIELDS} }
+    }
+  }`,
+
+  suggest: `query ($search: String, $perPage: Int) {
+    Page(perPage: $perPage) {
+      media(type: ANIME, search: $search, sort: SEARCH_MATCH, isAdult: false) {
+        id
+        title { romaji english }
+        format
+        status
+        startDate { year month }
+        coverImage { medium }
+      }
     }
   }`,
 

@@ -23,6 +23,7 @@ const ENDPOINT = "https://graphql.anilist.co";
 // them, which is their rate limit to spend and our IP to get blocked.
 const OPERATIONS = require("../lib/anilistQueries");
 const { UPSTREAM_UNAVAILABLE } = require("../lib/upstream");
+const { createCache } = require("../lib/cache");
 
 // The operation allowlist stops arbitrary queries and the cache absorbs
 // repeats, but neither bounds how often one caller causes an upstream
@@ -38,6 +39,42 @@ const anilistLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many requests. Please try again shortly." },
 });
+
+// Title searches are counted apart. A search box sends one request per pause
+// in typing, and on a shared budget that left nothing for tracing the franchise
+// the visitor went on to choose.
+const searchLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many searches. Please try again shortly." },
+});
+
+// Result count for each operation that takes a title.
+const SEARCH_SIZE = { search: 12, suggest: 8 };
+const MIN_SEARCH_LENGTH = 2;
+const MAX_SEARCH_LENGTH = 100;
+
+/**
+ * The variables forwarded for a title search, or null when the text is not
+ * worth a request. AniList ignores case, so spellings differing only in case
+ * or spacing are one cache entry and one upstream call.
+ */
+function searchVariables(operation, variables) {
+  const { search, perPage } = variables || {};
+  if (typeof search !== "string") return null;
+  const text = search.trim().replace(/\s+/g, " ").toLowerCase();
+  if (text.length < MIN_SEARCH_LENGTH || text.length > MAX_SEARCH_LENGTH) return null;
+  const most = SEARCH_SIZE[operation];
+  const asked = Number.isInteger(perPage) && perPage > 0 ? perPage : most;
+  return { search: text, perPage: Math.min(asked, most) };
+}
+
+const isSearch = (operation) => Object.hasOwn(SEARCH_SIZE, operation);
+
+const limit = (req, res, next) =>
+  (isSearch(req.body?.operation) ? searchLimiter : anilistLimiter)(req, res, next);
 
 const MAX_VARIABLE_KEYS = 12;
 const MAX_VARIABLES_BYTES = 2048;
@@ -56,8 +93,12 @@ function variablesAreAcceptable(variables) {
 }
 
 module.exports = function createAnilistRouter(cache) {
-  router.post("/graphql", anilistLimiter, async (req, res) => {
-    const { operation, variables } = req.body || {};
+  // Apart from the entries, so a run of searches cannot evict traced ones.
+  const searchCache = createCache({ max: 200, ttlMs: 60 * 60 * 1000 });
+
+  router.post("/graphql", limit, async (req, res) => {
+    const { operation } = req.body || {};
+    let { variables } = req.body || {};
 
     const document = OPERATIONS[operation];
     if (!document) {
@@ -70,13 +111,23 @@ module.exports = function createAnilistRouter(cache) {
       return res.status(400).json({ error: "Invalid variables." });
     }
 
+    if (isSearch(operation)) {
+      variables = searchVariables(operation, variables);
+      if (!variables) {
+        return res.status(400).json({
+          error: `A search needs ${MIN_SEARCH_LENGTH} to ${MAX_SEARCH_LENGTH} characters.`,
+        });
+      }
+    }
+
     // Variables are part of the cache identity, so "popular page 2" and
     // "popular page 3" are different entries rather than one overwriting
     // the other.
     const key = `anilist:${operation}:${JSON.stringify(variables || {})}`;
 
     try {
-      const data = await cache.wrap(key, async () => {
+      const store = isSearch(operation) ? searchCache : cache;
+      const data = await store.wrap(key, async () => {
         const response = await axios.post(
           ENDPOINT,
           { query: document, variables: variables || {} },
