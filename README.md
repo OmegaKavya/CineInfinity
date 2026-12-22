@@ -123,8 +123,8 @@ everyone for an hour.
 ## Tests
 
 ```bash
-cd movie-review-frontend && npm test    # 167
-cd movie-review-backend  && npm test    # 119
+cd movie-review-frontend && npm test    # 170
+cd movie-review-backend  && npm test    # 125
 ```
 
 The backend suite includes the review API end to end, real HTTP against real
@@ -202,6 +202,8 @@ never needed that variable.
   drawn from everyone.
 - The cache is in-memory, so a restart clears it. A shared cache would need
   another service to run, which is not worth it to protect one daily quota.
-- Catalogue cards resolve a TMDb title through OMDb to get an IMDb id, since
-  reviews are keyed by it. The year is passed to disambiguate, but two films
-  sharing a title and a year would still collide.
+- Catalogue cards resolve to an IMDb id, since reviews are keyed by it, by
+  following TMDb's own link to the film. Where TMDb has no IMDb id for a film
+  the card falls back to a title lookup through OMDb with the year passed to
+  disambiguate, and there two films sharing a title and a year would still
+  collide.

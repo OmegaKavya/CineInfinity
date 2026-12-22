@@ -176,17 +176,32 @@ export function useMovieSearch() {
   /**
    * Resolve a catalogue card to its IMDb id without opening it.
    *
-   * A TMDb card knows a title and a year; reviews are keyed by IMDb id. With
-   * routing, the caller needs the id to navigate to an address rather than
-   * needing the film placed into this hook's state, so this returns the film
-   * instead of storing it.
+   * A TMDb card knows a title, a year and TMDb's own id; reviews are keyed
+   * by IMDb id. With routing, the caller needs the id to navigate to an
+   * address rather than needing the film placed into this hook's state, so
+   * this returns the film instead of storing it.
+   *
+   * TMDb's id is tried first because it names one film exactly. The title
+   * and year are the fallback for a film it has no IMDb id for, or when that
+   * lookup fails.
    */
   const resolveByTitle = useCallback(
-    async (title, year) => {
+    async (title, year, tmdbId) => {
       if (!title) return null;
       cancelFetch();
       setSearching(true);
       try {
+        if (tmdbId) {
+          try {
+            const { data } = await api.get(`/movies/resolve/tmdb/${encodeURIComponent(tmdbId)}`);
+            if (data?.imdbID) {
+              setError('');
+              return data;
+            }
+          } catch {
+            // Fall through to the title lookup below.
+          }
+        }
         const { data } = await api.get(`/movies/omdb/${encodeURIComponent(title)}`, {
           params: year ? { year } : undefined,
         });

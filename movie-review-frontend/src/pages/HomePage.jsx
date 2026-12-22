@@ -22,12 +22,12 @@ export default function HomePage() {
   const anime = useCatalogue('anime');
 
   /**
-   * A catalogue card knows a title and a year, not an IMDb id, because it
-   * came from TMDb. Reviews are keyed by IMDb id, so the id has to be
-   * resolved before the film has an address worth navigating to.
+   * A catalogue card knows TMDb's id, a title and a year, not an IMDb id,
+   * because it came from TMDb. Reviews are keyed by IMDb id, so the id has to
+   * be resolved before the film has an address worth navigating to.
    */
   const openFilm = async (film) => {
-    const resolved = await search.resolveByTitle?.(film.title, film.year);
+    const resolved = await search.resolveByTitle?.(film.title, film.year, film.id);
     if (resolved?.imdbID) navigate(`/film/${resolved.imdbID}`);
   };
 

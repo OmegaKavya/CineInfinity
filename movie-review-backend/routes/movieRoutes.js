@@ -93,6 +93,49 @@ router.get("/omdb/search", validateMovieQuery, async (req, res) => {
   }
 });
 
+// A TMDb catalogue card knows TMDb's own id, and reviews are keyed by IMDb id.
+// Matching by title and year can still land on the wrong film when two share
+// both, so this follows TMDb's own link to the IMDb id and asks OMDb for
+// exactly that film. A film TMDb has no IMDb id for is a 404 here, and the
+// caller falls back to the title and year.
+router.get("/resolve/tmdb/:tmdbId", async (req, res) => {
+  const { tmdbId } = req.params;
+  if (!/^\d{1,9}$/.test(tmdbId)) {
+    return res.status(400).json({ error: "tmdbId must be a number" });
+  }
+  try {
+    const ids = await cache.wrap(
+      `tmdb:external:${tmdbId}`,
+      async () => {
+        try {
+          const response = await tmdb.get(`/movie/${tmdbId}/external_ids`, {
+            params: { api_key: process.env.TMDB_API_KEY },
+          });
+          return response.data;
+        } catch (error) {
+          // An id TMDb does not know is an absence, not an outage.
+          if (error.response?.status === 404) return {};
+          throw error;
+        }
+      },
+      TTL.details
+    );
+    if (!/^tt\d{7,10}$/.test(ids?.imdb_id || "")) {
+      return res.status(404).json({ error: "No IMDb id for that film" });
+    }
+
+    const response = await cache.wrap(
+      `omdb:details:${ids.imdb_id}`,
+      () => askOmdb({ i: ids.imdb_id }),
+      TTL.details
+    );
+    if (response.data.Response === "False") return res.status(404).json({ error: "Movie not found" });
+    return res.json(response.data);
+  } catch (error) {
+    return upstreamFailed(res, "TMDb id resolution", error);
+  }
+});
+
 router.get("/tmdb/search", validateMovieQuery, async (req, res) => {
   try {
     const { query } = req.query;
@@ -198,8 +241,11 @@ router.get("/search", validateMovieQuery, async (req, res) => {
     for (const [what, result] of failed) console.error(`${what} failed:`, result.reason.message);
 
     const omdbSuggestions = omdbResult.value?.data.Search || [];
+    // TMDb's id is its own number, not an IMDb id, so it is sent under its
+    // own name. Reviews are keyed by IMDb id, and a TMDb number in that field
+    // would file a review against a film that is not the one shown.
     const tmdbSuggestions = (tmdbResult.value?.data.results || []).map((movie) => ({
-      imdbID: movie.id, // TMDb uses `id` instead of `imdbID`
+      tmdbID: movie.id,
       Title: movie.title,
       Year: movie.release_date ? movie.release_date.split("-")[0] : "N/A",
       source: "tmdb",
