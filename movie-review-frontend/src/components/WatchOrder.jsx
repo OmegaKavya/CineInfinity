@@ -74,6 +74,17 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     };
   }, [animeId, attempt]);
 
+  // A shared or bookmarked order is told apart from the rest of the site.
+  const namedSeries =
+    anime?.title || orders?.release.find((entry) => entry.id === animeId)?.title || '';
+  useEffect(() => {
+    if (!namedSeries) return undefined;
+    document.title = `${namedSeries} watch order - CineInfinity`;
+    return () => {
+      document.title = 'CineInfinity';
+    };
+  }, [namedSeries]);
+
   if (!anime) return null;
 
   const list = view === 'graph' ? [] : orders?.[view] || [];
@@ -84,10 +95,6 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     orders?.release?.find((entry) => entry.id === anime.id) || null;
   const franchiseIds = orders ? orders.release.map((entry) => entry.id) : [];
 
-  const seriesTitle =
-    anime.title ||
-    orders?.release?.find((entry) => entry.id === anime.id)?.title ||
-    '';
   const differs =
     orders &&
     orders.release.map((e) => e.id).join() !== orders.story.map((e) => e.id).join();
@@ -101,7 +108,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     <section className="watch-order">
       <header className="watch-order__header">
         <div>
-          <h3>{seriesTitle ? `Watch order: ${seriesTitle}` : 'Watch order'}</h3>
+          <h3>{namedSeries ? `Watch order: ${namedSeries}` : 'Watch order'}</h3>
           <p className="watch-order__sub">
             Built from how AniList relates these entries to each other.
           </p>

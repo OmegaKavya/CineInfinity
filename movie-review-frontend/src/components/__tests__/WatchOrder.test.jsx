@@ -125,4 +125,13 @@ describe('WatchOrder', () => {
       unmount();
     }
   });
+
+  it('names the series in the tab title', async () => {
+    fetchEntry.mockImplementation(loads);
+    const { unmount } = open();
+
+    await vi.waitFor(() => expect(document.title).toBe('First watch order - CineInfinity'));
+    unmount();
+    expect(document.title).toBe('CineInfinity');
+  });
 });
