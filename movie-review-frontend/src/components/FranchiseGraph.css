@@ -22,11 +22,11 @@
   stroke: rgba(127, 127, 127, 0.35);
   stroke-width: 1;
 }
-.fgraph__node.is-main rect { stroke: var(--accent, #ff2e88); }
+.fgraph__node.is-main rect { stroke: var(--accent); }
 .fgraph__node.is-side rect { stroke-dasharray: 4 3; }
 
 .fgraph__node-title { font-size: 13px; font-weight: 600; fill: currentColor; }
-.fgraph__node-year { font-size: 11px; fill: currentColor; opacity: 0.55; font-variant-numeric: tabular-nums; }
+.fgraph__node-year { font-size: 11px; fill: var(--ink-dim); font-variant-numeric: tabular-nums; }
 
 .fgraph__edge { color: rgba(127, 127, 127, 0.55); }
 .fgraph__edge path { stroke: currentColor; stroke-width: 1.6; }
@@ -34,7 +34,7 @@
    the one that is coloured. Keyed on the years rather than on .is-prequel:
    every link is a prequel from one end, so that class marked whichever end
    the traversal happened to meet first. */
-.fgraph__edge.is-backwards { color: var(--accent, #ff2e88); }
+.fgraph__edge.is-backwards { color: var(--accent); }
 .fgraph__edge.is-side_story path { stroke-dasharray: 4 3; }
 
 .fgraph__node.is-link { cursor: pointer; }

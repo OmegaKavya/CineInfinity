@@ -74,6 +74,13 @@
   backdrop-filter: blur(10px);
 }
 
+/* At the top of a page the bar is near-black in both themes, so its links take
+   light ink. Scrolled, it becomes the theme's veil and they follow the page. */
+.navbar:not(.navbar-scrolled) .navbar-links {
+  --ink: #fff;
+  color: var(--ink);
+}
+
 /* Navbar Features */
 .navbar-features {
   display: flex;
@@ -153,7 +160,7 @@
   border: none;
   cursor: pointer;
   font-size: 14px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   color: white;
   transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
 }
@@ -185,14 +192,14 @@
   padding: 8px 15px;
   border: none;
   border-radius: 5px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   color: white;
   cursor: pointer;
   transition: background 0.3s ease-in-out;
 }
 
 .dropdown-menu button:hover {
-  background: linear-gradient(90deg, #7300ff, #ff007f);
+  background: linear-gradient(90deg, var(--violet), var(--neon-fill));
 }
 
 /* Dark mode is expressed through the tokens in index.css; this file only
@@ -241,12 +248,12 @@ body.dark-mode .navbar-search {
   cursor: pointer;
   font-weight: bold;
   font-size: 16px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   transition: 0.3s ease-in-out;
 }
 
 .auth-button:hover {
-  background: linear-gradient(90deg, #7300ff, #ff007f);
+  background: linear-gradient(90deg, var(--violet), var(--neon-fill));
   transform: scale(1.1);
   box-shadow: 0 0 15px #ff007f;
 }
@@ -503,7 +510,7 @@ body.dark-mode .navbar-search {
   cursor: pointer;
   font-weight: bold;
   font-size: 16px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   color: white;
   transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
 }
@@ -548,7 +555,7 @@ body.dark-mode .navbar-search {
   cursor: pointer;
   font-weight: bold;
   font-size: 14px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   color: white;
   transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
 }
@@ -601,7 +608,7 @@ body.dark-mode .navbar-search {
   cursor: pointer;
   font-weight: bold;
   font-size: 16px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   color: white;
   transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
 }
@@ -619,7 +626,7 @@ body.dark-mode .navbar-search {
   cursor: pointer;
   font-weight: bold;
   font-size: 16px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   color: white;
   transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
   margin-bottom: 20px;
@@ -638,7 +645,7 @@ button {
   cursor: pointer;
   font-weight: bold;
   font-size: 16px;
-  background: linear-gradient(90deg, #ff007f, #7300ff);
+  background: linear-gradient(90deg, var(--neon-fill), var(--violet));
   color: white;
   transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
 }
@@ -683,9 +690,9 @@ button:hover {
 .catalogue__title { margin: 0; font-size: clamp(1.1rem, 2.5vw, 1.35rem); }
 .catalogue__subtitle {
   margin: 0.2rem 0 0;
-  opacity: 0.7;
   font-size: 0.88rem;
   max-width: 48ch;
+  color: var(--ink-dim);
 }
 
 .catalogue__controls { display: flex; gap: 0.4rem; flex-shrink: 0; }
@@ -699,7 +706,6 @@ button:hover {
   font-size: 1.2rem;
   line-height: 1;
   cursor: pointer;
-  opacity: 0.8;
   transition: background 0.15s ease, opacity 0.15s ease;
 }
 .catalogue__controls button:hover:not(:disabled) {
@@ -845,7 +851,7 @@ button:hover {
   font-size: 0.78rem;
 }
 
-.poster__year { opacity: 0.62; font-variant-numeric: tabular-nums; }
+.poster__year { color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 
 .poster__score {
   font-weight: 600;
@@ -886,7 +892,7 @@ button:hover {
   background: none; border: none; color: inherit;
   font-size: 1.6rem; line-height: 1; cursor: pointer;
 }
-.watch-order__sub { margin: 0.2rem 0 0; font-size: 0.85rem; opacity: 0.7; }
+.watch-order__sub { color: var(--ink-dim); margin: 0.2rem 0 0; font-size: 0.85rem; }
 
 .watch-order__tabs { display: flex; gap: 0.5rem; margin: 1rem 0 0.4rem; flex-wrap: wrap; }
 .watch-order__tabs button {
@@ -900,10 +906,10 @@ button:hover {
 }
 .watch-order__tabs button.active { border-color: currentColor; font-weight: 600; }
 
-.watch-order__hint { margin: 0.2rem 0 1rem; font-size: 0.84rem; opacity: 0.7; }
+.watch-order__hint { color: var(--ink-dim); margin: 0.2rem 0 1rem; font-size: 0.84rem; }
 
-.watch-order__note { font-size: 0.85rem; opacity: 0.8; }
-.watch-order__note--warn { color: #b45309; }
+.watch-order__note { color: var(--ink-dim); font-size: 0.85rem; }
+.watch-order__note--warn { color: var(--warn); }
 
 .watch-order__list { list-style: none; padding: 0; margin: 0; }
 
@@ -919,18 +925,18 @@ button:hover {
    franchise stays visible even in the full story order. */
 .watch-order__item--side,
 .watch-order__item--recap,
-.watch-order__item--promo { opacity: 0.6; }
+.watch-order__item--promo { color: var(--ink-dim); }
 
 .watch-order__index {
   flex-shrink: 0;
   width: 1.8rem;
   font-variant-numeric: tabular-nums;
-  opacity: 0.6;
+  color: var(--ink-dim);
 }
 
 .watch-order__cover { width: 40px; border-radius: 4px; flex-shrink: 0; }
 .watch-order__body { display: flex; flex-direction: column; }
-.watch-order__body small { opacity: 0.65; }
+.watch-order__body small { color: var(--ink-dim); }
 
 
 /* ===================================================================
@@ -941,6 +947,10 @@ button:hover {
    =================================================================== */
 
 .hero {
+  --ink: #fff;
+  --ink-dim: #e4e2ea;
+  --ink-faint: rgba(255, 255, 255, 0.72);
+  --accent: #ffb3d9;
   position: relative;
   /* Clears the fixed navbar instead of starting under it. */
   margin-top: 62px;
@@ -986,7 +996,10 @@ button:hover {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(to top, var(--bg) 2%, rgba(18, 18, 18, 0.78) 34%, rgba(18, 18, 18, 0.3) 100%),
+    /* The hand-off to the page ends below the last line of text: any higher
+       and the light theme puts white text on a near-white band. */
+    linear-gradient(to top, var(--bg) 0, rgba(18, 18, 18, 0.78) 2.5rem,
+      rgba(18, 18, 18, 0.62) 80%, rgba(18, 18, 18, 0.3) 100%),
     linear-gradient(115deg, rgba(255, 0, 127, 0.22), transparent 45%, rgba(115, 0, 255, 0.28));
 }
 
@@ -1038,6 +1051,16 @@ button:hover {
   color: var(--ink-dim);
   max-width: 46ch;
   margin-bottom: 1.6rem;
+}
+
+/* A phone's hero is mostly text, up to where the fade is at its thinnest. */
+@media (max-width: 768px) {
+  .hero-veil {
+    background:
+      linear-gradient(to top, var(--bg) 0, rgba(18, 18, 18, 0.78) 2.5rem,
+        rgba(18, 18, 18, 0.66) 100%),
+      linear-gradient(115deg, rgba(255, 0, 127, 0.22), transparent 45%, rgba(115, 0, 255, 0.28));
+  }
 }
 
 /* ---- search over the hero ---- */
@@ -1107,12 +1130,12 @@ button:hover {
 
 .hero-link {
   font: inherit;
-  color: var(--neon);
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
   border-bottom: 1px solid currentColor;
+  color: var(--accent);
 }
 
 /* ---- caption and dots ---- */
@@ -1123,8 +1146,8 @@ button:hover {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding-bottom: 1.4rem;
   flex-wrap: wrap;
+  padding-bottom: 2.75rem;
 }
 
 .hero-caption {
@@ -1206,8 +1229,8 @@ button:hover {
 
 .hero-year {
   margin-left: 0.6rem;
-  color: var(--neon);
   letter-spacing: 0.1em;
+  color: var(--accent);
 }
 
 /* ===================================================================
@@ -1362,6 +1385,7 @@ button:hover {
   border: none;
   border-radius: var(--radius-pill);
   cursor: pointer;
+  color: #fff;
 }
 
 .crash__button--quiet {
@@ -1386,7 +1410,7 @@ button:hover {
 
 .page-state {
   padding: 3rem 0;
-  opacity: 0.75;
+  color: var(--ink-dim);
 }
 
 .page-state--gate {
@@ -1394,8 +1418,10 @@ button:hover {
   opacity: 1;
 }
 .page-state--gate h2 { margin: 0 0 0.6rem; font-size: clamp(1.3rem, 3vw, 1.7rem); }
-.page-state--gate p { opacity: 0.72; line-height: 1.55; margin-bottom: 1.25rem; }
-.page-state__back { display: inline-block; margin-top: 1rem; }
+.page-state--gate p { color: var(--ink-dim); line-height: 1.55; margin-bottom: 1.25rem; }
+.page-state__back { display: inline-block; margin: 1rem 0 0 1rem; }
+.page-state__back:first-child { margin-left: 0; }
+.page-state__retry { margin-top: 1rem; }
 
 /* ---- navbar links ---- */
 
@@ -1418,7 +1444,7 @@ button:hover {
 .navbar-links a:hover { opacity: 1; }
 .navbar-links a.active {
   opacity: 1;
-  border-bottom-color: var(--accent, #ff2e88);
+  border-bottom-color: var(--accent);
 }
 
 .dropdown-menu a {
@@ -1457,13 +1483,13 @@ button:hover {
   cursor: pointer;
 }
 
-.catalogue__count { font-size: 0.76rem; opacity: 0.45; font-variant-numeric: tabular-nums; }
+.catalogue__count { color: var(--ink-dim); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
 
-.catalogue__empty { font-size: 0.88rem; opacity: 0.7; }
+.catalogue__empty { color: var(--ink-dim); font-size: 0.88rem; }
 .catalogue__reset {
   background: none;
   border: none;
-  color: var(--accent, #ff2e88);
+  color: var(--accent);
   cursor: pointer;
   font: inherit;
   text-decoration: underline;
@@ -1519,7 +1545,7 @@ button:hover {
   font-size: 0.75rem;
 }
 .trending__meta b { font-variant-numeric: tabular-nums; }
-.trending__meta i { font-style: normal; opacity: 0.5; }
+.trending__meta i { color: var(--ink-dim); font-style: normal; }
 
 @media (hover: hover) {
   .trending__item:hover .trending__title { text-decoration: underline; }
@@ -1541,8 +1567,8 @@ button:hover {
 .watchlist-button:hover:not(:disabled) { background: rgba(127, 127, 127, 0.24); }
 .watchlist-button:disabled { opacity: 0.55; cursor: progress; }
 .watchlist-button.is-saved {
-  border-color: var(--accent, #ff2e88);
-  color: var(--accent, #ff2e88);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .watchlist-button.is-compact { padding: 0.3rem 0.7rem; font-size: 0.78rem; }
 
@@ -1558,9 +1584,9 @@ button:hover {
   flex-wrap: wrap;
 }
 .reviews-header h3 { margin: 0; }
-.reviews-header small { opacity: 0.5; font-weight: 400; }
+.reviews-header small { color: var(--ink-dim); font-weight: 400; }
 
-.reviews-average { font-size: 0.85rem; opacity: 0.7; }
+.reviews-average { color: var(--ink-dim); font-size: 0.85rem; }
 .reviews-average b { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
 
 .reviews-more {
@@ -1581,7 +1607,7 @@ button:hover {
 
 .you-section { margin: 2.5rem 0; }
 .you-section h2 { font-size: clamp(1.1rem, 2.5vw, 1.35rem); margin: 0 0 0.75rem; }
-.you-section small { opacity: 0.45; font-weight: 400; }
+.you-section small { color: var(--ink-dim); font-weight: 400; }
 
 .you-grid {
   list-style: none;
@@ -1610,7 +1636,7 @@ button:hover {
   font-weight: 600;
   line-height: 1.3;
 }
-.you-grid__year { font-size: 0.74rem; opacity: 0.5; }
+.you-grid__year { color: var(--ink-dim); font-size: 0.74rem; }
 
 .you-reviews { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
 .you-reviews li {
@@ -1621,8 +1647,8 @@ button:hover {
 .you-reviews__rating {
   margin-left: 0.5rem;
   font-size: 0.8rem;
-  opacity: 0.6;
   font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
 }
 .you-reviews p { margin: 0.3rem 0 0; opacity: 0.8; line-height: 1.5; }
 
@@ -1648,7 +1674,7 @@ button:hover {
   font: inherit;
   font-weight: 600;
   color: #fff;
-  background: linear-gradient(135deg, var(--accent, #ff2e88), #8c3cff);
+  background: var(--brand-gradient);
 }
 
 .search-page__results { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1.25rem; }
@@ -1657,7 +1683,7 @@ button:hover {
   padding-left: 0.85rem;
 }
 .search-page__film { font-weight: 600; color: inherit; }
-.search-page__meta { display: block; font-size: 0.78rem; opacity: 0.55; margin-top: 0.1rem; }
+.search-page__meta { color: var(--ink-dim); display: block; font-size: 0.78rem; margin-top: 0.1rem; }
 .search-page__results p { margin: 0.35rem 0 0; opacity: 0.82; line-height: 1.55; }
 
 

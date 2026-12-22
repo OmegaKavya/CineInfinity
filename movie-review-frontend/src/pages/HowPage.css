@@ -9,7 +9,7 @@
   font-size: 0.72rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  opacity: 0.5;
+  color: var(--ink-dim);
 }
 
 .how__header h1 {
@@ -45,11 +45,11 @@
 }
 .how__picks button:hover { background: rgba(127, 127, 127, 0.1); }
 .how__picks button.is-active {
-  border-color: var(--accent, #ff2e88);
+  border-color: var(--accent);
   background: rgba(255, 46, 136, 0.08);
 }
 .how__picks b { font-size: 0.95rem; }
-.how__picks span { font-size: 0.76rem; opacity: 0.6; line-height: 1.35; }
+.how__picks span { color: var(--ink-dim); font-size: 0.76rem; line-height: 1.35; }
 
 /* ---- steps ---- */
 
@@ -72,15 +72,15 @@
   font-size: 0.78rem;
   font-weight: 700;
   color: #fff;
-  background: linear-gradient(135deg, var(--accent, #ff2e88), #8c3cff);
+  background: var(--brand-gradient);
   flex-shrink: 0;
 }
 
-.how__step p { margin: 0 0 1rem; line-height: 1.6; opacity: 0.8; }
+.how__step p { color: var(--ink-dim); margin: 0 0 1rem; line-height: 1.6; }
 
-.how__status { opacity: 0.7; }
+.how__status { color: var(--ink-dim); }
 
-.how__caption { font-size: 0.8rem; opacity: 0.55; margin-top: 0.7rem !important; }
+.how__caption { color: var(--ink-dim); font-size: 0.8rem; margin-top: 0.7rem !important; }
 
 /* ---- the comparison ---- */
 
@@ -96,7 +96,7 @@
   font-size: 0.88rem;
 }
 
-.how__from, .how__year { opacity: 0.5; font-variant-numeric: tabular-nums; }
+.how__from, .how__year { color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .how__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .how__to {
@@ -107,10 +107,10 @@
   justify-content: flex-end;
   gap: 0.35rem;
 }
-.how__to em { font-style: normal; opacity: 0.35; font-size: 0.78rem; }
-.how__to i { font-style: normal; font-size: 0.7rem; opacity: 0.6; }
+.how__to em { color: var(--ink-dim); font-style: normal; font-size: 0.78rem; }
+.how__to i { color: var(--ink-dim); font-style: normal; font-size: 0.7rem; }
 
-.how__compare li.is-moved .how__to { color: var(--accent, #ff2e88); font-weight: 700; }
+.how__compare li.is-moved .how__to { color: var(--accent); font-weight: 700; }
 
 /* ---- the honest bit ---- */
 

@@ -3,7 +3,7 @@
    a visible baseline, and no decoration that is not carrying a value. */
 
 .signal {
-  --signal-accent: var(--accent, #ff2e88);
+  --signal-accent: var(--accent);
   margin: 2.5rem 0 3rem;
 }
 
@@ -36,9 +36,9 @@
 
 .signal__header p {
   margin: 0.25rem 0 1.25rem;
-  opacity: 0.68;
   font-size: 0.9rem;
   max-width: 52ch;
+  color: var(--ink-dim);
 }
 
 .signal__verdict {
@@ -50,7 +50,7 @@
   padding-left: 0.85rem;
 }
 
-.signal__status { opacity: 0.7; }
+.signal__status { color: var(--ink-dim); }
 
 /* ---- the four headline numbers ---- */
 
@@ -66,7 +66,7 @@
 }
 
 .signal__figure {
-  background: var(--surface, #121212);
+  background: var(--panel);
   padding: 0.9rem 1rem;
   display: flex;
   flex-direction: column;
@@ -79,8 +79,8 @@
   line-height: 1.1;
 }
 
-.signal__figure span { font-size: 0.78rem; opacity: 0.7; }
-.signal__figure i { font-size: 0.7rem; opacity: 0.45; font-style: normal; }
+.signal__figure span { color: var(--ink-dim); font-size: 0.78rem; }
+.signal__figure i { color: var(--ink-dim); font-size: 0.7rem; font-style: normal; }
 
 /* ---- panels ---- */
 
@@ -91,11 +91,11 @@
   font-size: 0.82rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  opacity: 0.6;
   font-weight: 600;
+  color: var(--ink-dim);
 }
 
-.signal__note { margin: 0.5rem 0 0; font-size: 0.8rem; opacity: 0.55; max-width: 50ch; }
+.signal__note { color: var(--ink-dim); margin: 0.5rem 0 0; font-size: 0.8rem; max-width: 50ch; }
 
 /* ---- rating histogram ---- */
 
@@ -139,10 +139,10 @@
 .signal__hist em {
   font-style: normal;
   font-size: 0.68rem;
-  opacity: 0.55;
   font-variant-numeric: tabular-nums;
   /* Sits below the baseline rather than inside the plot. */
   transform: translateY(1.15rem);
+  color: var(--ink-dim);
 }
 
 .signal__hist { margin-bottom: 1.4rem; }
@@ -168,11 +168,10 @@
   align-items: baseline;
   gap: 0.35rem;
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
 }
 .signal__scores b { font-weight: 700; }
-.signal__scores i { font-style: normal; font-size: 0.68rem; opacity: 0.45; }
-.signal__scores span { opacity: 0.6; }
+.signal__scores i { color: var(--ink-dim); font-style: normal; font-size: 0.68rem; }
+.signal__scores span { color: var(--ink-dim); }
 
 .signal__delta {
   text-align: right;
@@ -182,8 +181,8 @@
 }
 /* Direction by sign, carried in the glyph itself, so the meaning does not
    depend on telling two colours apart. */
-.signal__delta.is-over { color: #3ddc97; }
-.signal__delta.is-under { color: #ff6b6b; }
+.signal__delta.is-over { color: var(--over); }
+.signal__delta.is-under { color: var(--under); }
 
 /* ---- decades ---- */
 
@@ -219,15 +218,15 @@
 .signal__decades em {
   font-style: normal;
   font-size: 0.78rem;
-  opacity: 0.6;
   font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
 }
 
 .signal__decade-count {
   font-size: 0.78rem;
-  opacity: 0.45;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
 }
 
 @media (max-width: 520px) {
@@ -246,5 +245,5 @@
   font-size: 0.7rem;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  opacity: 0.32;
+  color: var(--ink-dim);
 }

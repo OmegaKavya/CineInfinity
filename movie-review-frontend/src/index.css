@@ -15,10 +15,17 @@
   /* brand */
   --neon: #ff007f;
   --neon-deep: #e60073;
-  --neon-soft: #c2185b;
+  --neon-soft: #ad1457;
   --neon-ink: #c2185b;
   --violet: #7300ff;
-  --brand-gradient: linear-gradient(135deg, var(--neon), var(--violet));
+  /* --accent is the pink for text on the theme's surfaces. --neon-fill is the
+     pink behind white text: --neon itself is too light for it. */
+  --accent: #ad1457;
+  --neon-fill: #d6006b;
+  --warn: #8f4300;
+  --over: #0b6b45;
+  --under: #b3261e;
+  --brand-gradient: linear-gradient(135deg, var(--neon-fill), var(--violet));
 
   /* light surfaces */
   --bg: #f6f5f8;
@@ -33,7 +40,7 @@
   /* ink */
   --ink: #16141c;
   --ink-dim: #585463;
-  --ink-faint: #7b7686;
+  --ink-faint: #676272;
 
   /* effects */
   --glow-neon: 0 0 20px rgba(255, 0, 127, 0.3);
@@ -55,6 +62,10 @@
 body.dark-mode {
   --neon-soft: #ffb3d9;
   --neon-ink: #ff007f;
+  --accent: #ff5ca8;
+  --warn: #f5a65b;
+  --over: #3ddc97;
+  --under: #ff6b6b;
   --sig-a: #ff007f;
   --sig-b: #b14bff;
   --sig-glow: rgba(255, 0, 127, 0.42);
@@ -70,7 +81,7 @@ body.dark-mode {
 
   --ink: #ffffff;
   --ink-dim: #ccc;
-  --ink-faint: rgba(255, 255, 255, 0.45);
+  --ink-faint: rgba(255, 255, 255, 0.6);
 
   --glow-neon: 0 0 24px rgba(255, 0, 127, 0.45);
   --glow-soft: 0 0 40px -12px rgba(255, 0, 127, 0.6);
@@ -122,6 +133,12 @@ html {
 :focus {
   outline: 2px solid #ff007f;
   outline-offset: 4px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-dim);
+  opacity: 1;
 }
 
 /* Default Link Styles */

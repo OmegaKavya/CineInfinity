@@ -59,8 +59,8 @@
   margin-left: 0.6rem;
   font-size: 0.5em;
   font-weight: 600;
-  color: var(--neon);
   vertical-align: middle;
+  color: var(--accent);
 }
 
 .film__facts {
@@ -113,7 +113,7 @@
   font-size: 2.1rem;
   font-weight: 800;
   line-height: 1;
-  background: var(--brand-gradient);
+  background: linear-gradient(135deg, var(--sig-a), var(--sig-b));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -159,7 +159,7 @@
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--neon);
+  color: var(--accent);
 }
 
 .film__credits dd {
@@ -199,6 +199,7 @@
 .film__button--primary {
   background: var(--brand-gradient);
   border-color: transparent;
+  color: #fff;
 }
 
 .film__button--primary:hover {
