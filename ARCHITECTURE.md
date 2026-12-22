@@ -86,6 +86,8 @@ AniList publishes typed relation edges between entries. `collectFranchise` walks
 
 Three properties make this correct rather than approximately correct. Cycles are detected rather than looped on: entries caught in one are placed last in release order and reported, so the interface can flag their position as a guess. Entries whose prequels were never fetched are marked as boundaries so they are not mistaken for roots. Ties are broken by classification rank before date, so a side story lands beside the entry it belongs to.
 
+**Every place can be explained.** `placementReasons` reads the same prequel and sequel pairs the sort used and names the one that held each entry: the latest of its prequels, or for a root the earliest entry it precedes. An entry with neither is reported as unlinked, with the rule that placed it. Side story links are named but not credited with a position, because the sort does not use them.
+
 **Edge direction is normalised before use.** AniList states a `PREQUEL` edge from an entry *to* the thing preceding it, which is the reverse of "watch this first". Used as given, the graph renders newest-first with every arrow pointing backwards in time.
 
 The canonical case is Monogatari: *Kizumonogatari* is a prequel released seven years after the series it precedes. Run against live AniList data from *Bakemonogatari*, the resolver places it first, ahead of *Nekomonogatari* and *Bakemonogatari*. The unit tests use a miniature of the same shape, with a prequel that aired three years after the entry it precedes.
@@ -126,7 +128,7 @@ Both the Firebase credential and the Mongo connection previously called `process
 
 ## 6. Quality Assurance
 
-**346 automated tests**: 213 frontend (Vitest), 133 backend (`node:test`).
+**358 automated tests**: 225 frontend (Vitest), 133 backend (`node:test`).
 
 The backend suite includes the review API end to end, real HTTP against real handlers and real Mongoose on an in-memory MongoDB, with only Firebase stubbed. It requires no keys and nothing provisioned.
 

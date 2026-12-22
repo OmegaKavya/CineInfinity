@@ -23,6 +23,10 @@ caught in a cycle are placed last and flagged rather than looped on, and
 entries whose prequels were never fetched are identified so they are not
 mistaken for roots.
 
+Any anime can be looked up by title from the home page, and each entry in an
+order answers "Why is this here?" with the AniList link that holds it in place,
+or says that no link does and what placed it.
+
 Verified against the case most tools get wrong: for Monogatari it returns
 Kizumonogatari, then Nekomonogatari, then Bakemonogatari, where release order
 starts in the wrong place. 16 tests.
@@ -123,7 +127,7 @@ everyone for an hour.
 ## Tests
 
 ```bash
-cd movie-review-frontend && npm test    # 213
+cd movie-review-frontend && npm test    # 225
 cd movie-review-backend  && npm test    # 133
 ```
 
