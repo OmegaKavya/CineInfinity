@@ -255,7 +255,7 @@ describe('placementReasons', () => {
     ]);
 
     expect(found.Other).toBe(
-      'No prequel or sequel link to another entry listed here places it. It is placed by release date.');
+      'No prequel or sequel link to another entry listed here places it. It is placed by release date among the entries that could come next.');
     expect(found.Side).toBe(
       'AniList lists it as a side story of Series, which does not set its position. ' +
       'As a side story it sorts behind main entries, then by release date.');

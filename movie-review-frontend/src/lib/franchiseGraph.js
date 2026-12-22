@@ -335,7 +335,7 @@ function unlinkedRule(entry) {
   }
   if (unreleased(entry)) return 'It is not out yet, so release date puts it late.';
   if (!entry.startDate?.year) return 'It has no release date, so it is placed late.';
-  return 'It is placed by release date.';
+  return 'It is placed by release date among the entries that could come next.';
 }
 
 /**
