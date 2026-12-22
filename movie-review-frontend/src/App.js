@@ -1,4 +1,5 @@
-import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Signature from './components/Signature';
 import AuthError from './components/AuthError';
@@ -9,7 +10,7 @@ import SearchPage from './pages/SearchPage';
 import HowPage from './pages/HowPage';
 import YouPage from './pages/YouPage';
 import { useAuth } from './context/AuthContext';
-import { useMovieSearch } from './hooks/useMovieSearch';
+import { retireChoices, useMovieSearch } from './hooks/useMovieSearch';
 import SearchNotice from './components/SearchNotice';
 import './App.css';
 
@@ -35,6 +36,12 @@ export default function App() {
   // The navbar's search is its own, independent of whatever a page is doing,
   // so typing in it never disturbs the film being read.
   const navigate = useNavigate();
+  // The navbar never unmounts, so a lookup still pending when the visitor
+  // moves to another page has to be retired here or it would pull them back.
+  const { key: visit } = useLocation();
+  useEffect(() => {
+    retireChoices();
+  }, [visit]);
   const search = useMovieSearch({ onFound: (imdbID) => navigate(`/film/${imdbID}`) });
 
   // Firebase reports null before it has restored a session. Rendering the

@@ -4,6 +4,18 @@ import { useDebounce } from './useDebounce';
 
 const notInDatabase = (title) => `Could not find "${title}" in the review database.`;
 
+const NO_SUCH_TITLE = 'No film by that name. Try a different spelling.';
+
+// A choice of film takes the visitor to a page, and the search boxes and the
+// catalogue each make choices. One count across all of them lets the latest
+// win whichever answers first.
+let latestChoice = 0;
+
+/** Overtake every pending choice: the visitor has gone somewhere else. */
+export function retireChoices() {
+  latestChoice += 1;
+}
+
 /**
  * Whether a failed id lookup leaves the title and year as a fair guess. A
  * server without the route answers 404 with an HTML page rather than JSON.
@@ -46,8 +58,7 @@ export function useMovieSearch({ onFound } = {}) {
 
   // Monotonic request counter: only the most recent response may apply.
   const requestId = useRef(0);
-  // The same for title searches, which take the visitor to a page: an earlier
-  // one answering late, or one whose search box has gone, must not.
+  // The newest choice made through this instance, which owns its busy state.
   const lookupId = useRef(0);
   useEffect(() => () => { lookupId.current += 1; }, []);
 
@@ -110,9 +121,17 @@ export function useMovieSearch({ onFound } = {}) {
     setShowSuggestions(false);
   }, [cancelFetch]);
 
+  const startChoice = useCallback(() => {
+    const own = ++lookupId.current;
+    const choice = ++latestChoice;
+    const newestHere = () => own === lookupId.current;
+    return { newestHere, wins: () => newestHere() && choice === latestChoice };
+  }, []);
+
   /** Load one film by id, for the page that shows it. */
   const openMovie = useCallback(async (imdbID) => {
     setSearching(true);
+    setError('');
     try {
       const { data } = await api.get('/movies/omdb/details', {
         params: { imdbID },
@@ -138,13 +157,13 @@ export function useMovieSearch({ onFound } = {}) {
   const selectSuggestion = useCallback(
     (imdbID) => {
       dropSuggestions();
-      lookupId.current += 1;
+      startChoice();
       clearBox();
       setSearching(false);
       setError('');
       onFound?.(imdbID);
     },
-    [dropSuggestions, clearBox, onFound]
+    [dropSuggestions, startChoice, clearBox, onFound]
   );
 
   const searchByTitle = useCallback(async () => {
@@ -154,27 +173,31 @@ export function useMovieSearch({ onFound } = {}) {
       return;
     }
     dropSuggestions();
-    const id = ++lookupId.current;
+    const lookup = startChoice();
+    setSuggestions([]);
+    setSuggestionsError('');
+    setActiveIndex(-1);
     setSearching(true);
     try {
       const { data } = await api.get(`/movies/omdb/${encodeURIComponent(trimmed)}`);
-      if (id !== lookupId.current) return;
+      if (!lookup.wins()) return;
+      clearBox();
       if (data?.imdbID) {
         setError('');
         onFound?.(data.imdbID);
       } else {
-        setError('No film by that name. Try a different spelling.');
+        setError(NO_SUCH_TITLE);
       }
     } catch (err) {
-      if (id !== lookupId.current) return;
-      setError(readableError(err, 'The search failed.'));
+      if (!lookup.wins()) return;
+      clearBox();
+      setError(
+        err?.response?.status === 404 ? NO_SUCH_TITLE : readableError(err, 'The search failed.')
+      );
     } finally {
-      if (id === lookupId.current) {
-        setSearching(false);
-        clearBox();
-      }
+      if (lookup.newestHere()) setSearching(false);
     }
-  }, [query, dropSuggestions, clearBox, onFound]);
+  }, [query, dropSuggestions, startChoice, clearBox, onFound]);
 
   /**
    * Resolve a catalogue card to its IMDb id without opening it.
@@ -198,42 +221,44 @@ export function useMovieSearch({ onFound } = {}) {
     async (title, year, tmdbId) => {
       if (!title) return null;
       dropSuggestions();
+      const lookup = startChoice();
+      // An overtaken lookup neither returns a film nor reports on one.
+      const found = (film) => {
+        if (!lookup.wins()) return null;
+        setError('');
+        return film;
+      };
+      const fail = (message) => {
+        if (lookup.wins()) setError(message);
+        return null;
+      };
       setSearching(true);
       try {
         if (tmdbId) {
           try {
             const { data } = await api.get(`/movies/resolve/tmdb/${encodeURIComponent(tmdbId)}`);
-            if (data?.imdbID) {
-              setError('');
-              return data;
-            }
-            setError(notInDatabase(title));
-            return null;
+            return data?.imdbID ? found(data) : fail(notInDatabase(title));
           } catch (err) {
-            if (err?.response?.data?.code === 'NOT_IN_OMDB') {
-              setError(notInDatabase(title));
-              return null;
-            }
+            if (err?.response?.data?.code === 'NOT_IN_OMDB') return fail(notInDatabase(title));
             if (!mayGuessByTitle(err)) throw err;
+            if (!lookup.wins()) return null;
           }
         }
         const { data } = await api.get(`/movies/omdb/${encodeURIComponent(title)}`, {
           params: year ? { year } : undefined,
         });
-        if (data?.Title) {
-          setError('');
-          return data;
-        }
-        setError(notInDatabase(title));
-        return null;
+        return data?.Title ? found(data) : fail(notInDatabase(title));
       } catch (err) {
-        setError(readableError(err, `Could not open "${title}".`));
-        return null;
+        return fail(
+          err?.response?.status === 404
+            ? notInDatabase(title)
+            : readableError(err, `Could not open "${title}".`)
+        );
       } finally {
-        setSearching(false);
+        if (lookup.newestHere()) setSearching(false);
       }
     },
-    [dropSuggestions]
+    [dropSuggestions, startChoice]
   );
 
   const onQueryChange = useCallback(
