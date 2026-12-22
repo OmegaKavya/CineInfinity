@@ -13,7 +13,7 @@ function message({ status, results }, text) {
   switch (status) {
     case 'loading': return 'Searching…';
     case 'waking': return 'The server is waking up. This can take a minute.';
-    case 'limited': return 'Too many searches for now. Try again in a few minutes.';
+    case 'limited': return 'Too many searches for now. Press Enter to try again in a few minutes.';
     case 'error': return 'Could not search just now. Press Enter to try again.';
     case 'done': return results.length ? '' : `No anime matches “${text.trim()}”.`;
     default: return '';
@@ -34,6 +34,8 @@ export default function AnimeSearch({ onSelect, delay = 400 }) {
   const [active, setActive] = useState(-1);
   // The spelling on screen. A reply for any other one is stale.
   const wanted = useRef('');
+  // An input method is still assembling what was typed.
+  const composing = useRef(false);
   useEffect(() => () => { wanted.current = ''; }, []);
 
   const run = (value) => {
@@ -53,6 +55,7 @@ export default function AnimeSearch({ onSelect, delay = 400 }) {
   const change = (value) => {
     setText(value);
     setOpen(true);
+    if (composing.current) return;
     const asked = searchText(value);
     // A trailing space or a capital changes nothing that is searched for.
     if (asked === wanted.current) return;
@@ -77,6 +80,9 @@ export default function AnimeSearch({ onSelect, delay = 400 }) {
   };
 
   const onKeyDown = (event) => {
+    // While composing, these keys belong to the input method. Safari reports
+    // the key that ends a composition only through keyCode 229.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!results.length) return;
@@ -88,8 +94,13 @@ export default function AnimeSearch({ onSelect, delay = 400 }) {
       });
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (listed) choose(results[Math.max(active, 0)]);
-      else if (search.status === 'error') {
+      if (listed) {
+        choose(results[Math.max(active, 0)]);
+        return;
+      }
+      // Whatever follows has to be seen and announced, also after Escape.
+      setOpen(true);
+      if (search.status === 'error' || search.status === 'limited') {
         setSearch({ status: 'loading', results: [] });
         run(text);
       }
@@ -127,6 +138,11 @@ export default function AnimeSearch({ onSelect, delay = 400 }) {
         value={text}
         onChange={(event) => change(event.target.value)}
         onKeyDown={onKeyDown}
+        onCompositionStart={() => { composing.current = true; }}
+        onCompositionEnd={(event) => {
+          composing.current = false;
+          change(event.target.value);
+        }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
       />

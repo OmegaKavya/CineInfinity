@@ -2,7 +2,7 @@
 //
 // The anime title search, with the proxy stubbed at the HTTP client.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.stubEnv('VITE_API_BASE_URL', 'http://api.test/api');
@@ -115,5 +115,74 @@ describe('AnimeSearch', () => {
     await vi.waitFor(() => expect(status()).toHaveTextContent('waking up'));
     await act(async () => wake(true));
     expect(await screen.findByRole('option')).toHaveTextContent('Mushishi');
+  });
+
+  it('leaves the keys to the input method while a title is being composed', async () => {
+    post.mockResolvedValue(reply('Gintama'));
+    const { field, user, onSelect } = open();
+    await user.type(field, 'gint');
+    await screen.findByRole('option');
+
+    fireEvent.compositionStart(field);
+    fireEvent.change(field, { target: { value: 'gintたま' } });
+    for (const key of ['ArrowDown', 'Enter', 'Escape']) {
+      fireEvent.keyDown(field, { key, isComposing: true });
+      fireEvent.keyDown(field, { key, keyCode: 229 });
+    }
+    await act(() => new Promise((ok) => setTimeout(ok, 60)));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(field).toHaveValue('gintたま');
+    expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'false');
+    expect(asked()).toEqual(['gint']);
+
+    fireEvent.compositionEnd(field);
+    await vi.waitFor(() => expect(asked()).toEqual(['gint', 'gintたま']));
+  });
+
+  it('tries the same title again after running out of searches', async () => {
+    post.mockRejectedValueOnce({ response: { status: 429 } }).mockResolvedValue(reply('Frieren'));
+    const { field, user } = open();
+
+    await user.type(field, 'frieren');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Press Enter to try again'));
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('option')).toHaveTextContent('Frieren');
+  });
+
+  it('shows the retry it starts from a closed box', async () => {
+    let answer;
+    post.mockRejectedValueOnce({ response: { status: 500 } })
+      .mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    const { field, user } = open();
+
+    await user.type(field, 'dororo');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('Could not search'));
+    await user.keyboard('{Escape}');
+    expect(status()).toHaveTextContent('');
+    await user.keyboard('{Enter}');
+
+    expect(status()).toHaveTextContent('Searching');
+    await act(async () => answer(reply('Dororo')));
+    expect(await screen.findByRole('option')).toHaveTextContent('Dororo');
+  });
+
+  it('tells a box opened during a wake-up that the server is waking, then answers it', async () => {
+    let wake;
+    wakeBackend.mockReturnValue(new Promise((resolve) => { wake = resolve; }));
+    post.mockRejectedValueOnce({ isAxiosError: true, code: 'ERR_NETWORK' })
+      .mockResolvedValue(reply('Baccano!'));
+    const first = render(<AnimeSearch onSelect={() => {}} delay={20} />);
+    await userEvent.type(screen.getByRole('combobox'), 'baccano');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('waking up'));
+    first.unmount();
+
+    const { field, user } = open();
+    await user.type(field, 'baccano');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('waking up'));
+    await act(async () => wake(true));
+
+    expect(await screen.findByRole('option')).toHaveTextContent('Baccano!');
+    expect(post).toHaveBeenCalledTimes(2);
   });
 });

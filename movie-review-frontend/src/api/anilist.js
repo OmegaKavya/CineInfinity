@@ -100,40 +100,59 @@ export async function searchAnime(search, perPage = 12) {
   return data.Page.media.map(toEntry);
 }
 
-const suggestions = new Map();
+const suggestions = new Map(); // search -> { promise, callers, waking }
 
 /** The text the server searches for: spelling that differs only in case or spacing is one. */
 export const searchText = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+const toChoice = (media) => ({
+  id: media.id,
+  title: media.title?.english || media.title?.romaji || 'Untitled',
+  format: media.format,
+  status: media.status,
+  startDate: media.startDate,
+  cover: media.coverImage?.medium || null,
+});
 
 /**
  * Titles to choose from while one is being typed, remembered for the life of
  * the page so that deleting back to an earlier spelling asks nothing.
  *
+ * Callers asking for a spelling already on its way share the request. It is
+ * wanted while any of them still wants it, and each hears of a wake-up.
+ *
  * @param {string} text at least two characters once trimmed
- * @param {{onWaking?: () => void, stillWanted?: () => boolean}} [options]
+ * @param {{onWaking?: () => void, stillWanted?: () => boolean}} [caller]
  */
-export function suggestAnime(text, options) {
+export function suggestAnime(text, { onWaking, stillWanted = () => true } = {}) {
   const search = searchText(text);
-  if (suggestions.has(search)) return suggestions.get(search);
+  const caller = { onWaking, stillWanted };
+  const known = suggestions.get(search);
+  if (known) {
+    known.callers.push(caller);
+    if (known.waking) onWaking?.();
+    return known.promise;
+  }
 
-  const promise = query('suggest', { search }, options)
-    .then((data) =>
-      data.Page.media.map((media) => ({
-        id: media.id,
-        title: media.title?.english || media.title?.romaji || 'Untitled',
-        format: media.format,
-        status: media.status,
-        startDate: media.startDate,
-        cover: media.coverImage?.medium || null,
-      }))
-    )
+  const asked = { callers: [caller], waking: false };
+  suggestions.set(search, asked);
+  asked.promise = query('suggest', { search }, {
+    onWaking: () => {
+      asked.waking = true;
+      asked.callers.forEach((each) => each.stillWanted() && each.onWaking?.());
+    },
+    stillWanted: () => asked.callers.some((each) => each.stillWanted()),
+  })
+    .then((data) => {
+      asked.waking = false;
+      return data.Page.media.map(toChoice);
+    })
     .catch((error) => {
       suggestions.delete(search);
       throw error;
     });
 
-  suggestions.set(search, promise);
-  return promise;
+  return asked.promise;
 }
 
 /**
