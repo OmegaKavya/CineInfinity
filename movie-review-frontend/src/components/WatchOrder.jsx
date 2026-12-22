@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchEntry } from '../api/anilist';
 import { readableError, visitorError } from '../api/client';
-import { collectFranchise, placementReasons, unreleased, watchOrders } from '../lib/franchiseGraph';
+import { collectFranchise, positionReasons, unreleased, watchOrders } from '../lib/franchiseGraph';
 import { drawableFranchise, notOut, releasedLater } from '../lib/graphLayout';
 import FranchiseGraph from './FranchiseGraph';
 import PosterImage from './PosterImage';
@@ -65,7 +65,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         }
         const resolved = watchOrders(graph, animeId);
         setOrders(resolved);
-        setReasons(placementReasons(graph, resolved));
+        setReasons(positionReasons(graph, resolved));
         setDrawing(drawableFranchise(graph, resolved).drawn);
       })
       .catch((err) => {

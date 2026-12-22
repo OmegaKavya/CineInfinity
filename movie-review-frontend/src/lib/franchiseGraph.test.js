@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   classify,
   collectFranchise,
-  placementReasons,
+  positionReasons,
   storyOrder,
   watchOrders,
 } from './franchiseGraph';
@@ -308,7 +308,7 @@ function claimsOf(graph, orders, reasons) {
   return claims;
 }
 
-describe('placementReasons', () => {
+describe('positionReasons', () => {
   const entry = (id, title, year, relations = [], extra = {}) => ({
     id, title, format: 'TV', startDate: { year, month: 1 },
     relations: relations.map(([relationType, to, name]) =>
@@ -318,7 +318,7 @@ describe('placementReasons', () => {
   const reasons = async (entries, seed = 1) => {
     const all = Object.fromEntries(entries.map((e) => [e.id, e]));
     const graph = await collectFranchise(seed, async (id) => all[id]);
-    const found = placementReasons(graph, watchOrders(graph, seed));
+    const found = positionReasons(graph, watchOrders(graph, seed));
     return Object.fromEntries([...found].map(([id, reason]) => [all[id].title, reason.text]));
   };
 
@@ -411,7 +411,7 @@ describe('placementReasons', () => {
       const { all, seed } = generate(run);
       const graph = await collectFranchise(seed, async (id) => all[id]);
       const orders = watchOrders(graph, seed);
-      for (const [claim, held] of claimsOf(graph, orders, placementReasons(graph, orders))) {
+      for (const [claim, held] of claimsOf(graph, orders, positionReasons(graph, orders))) {
         expect(held, `franchise ${run}: ${claim}`).toBe(true);
         seen.add(claim.split(':')[0]);
       }
@@ -436,7 +436,7 @@ describe('placementReasons', () => {
     ].map((e) => [e.id, e]));
     const graph = await collectFranchise(1, async (id) => all[id]);
     const orders = watchOrders(graph, 1);
-    const found = placementReasons(graph, orders);
+    const found = positionReasons(graph, orders);
     const { drawn } = drawableFranchise(graph, orders);
     const place = new Map(orders.story.map((e, i) => [e.id, i]));
 

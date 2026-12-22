@@ -419,7 +419,7 @@ function unlinkedLead(entry, orders, parent, title) {
  * @returns {Map<number, {text:string, other?:number}>} `other` is the entry the
  *   sentence names, when it is one of those listed.
  */
-export function placementReasons(graph, orders) {
+export function positionReasons(graph, orders) {
   const place = new Map(orders.story.map((entry, i) => [entry.id, i]));
   const title = new Map(orders.story.map((entry) => [entry.id, entry.title]));
   const earlier = new Map();

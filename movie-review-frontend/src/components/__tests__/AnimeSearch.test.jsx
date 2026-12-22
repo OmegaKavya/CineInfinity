@@ -117,26 +117,25 @@ describe('AnimeSearch', () => {
     expect(await screen.findByRole('option')).toHaveTextContent('Mushishi');
   });
 
-  it('leaves the keys to the input method while a title is being composed', async () => {
-    post.mockResolvedValue(reply('Gintama'));
+  it('searches text still being composed but leaves the keys to the input method', async () => {
+    post.mockResolvedValueOnce(reply()).mockResolvedValue(reply('Gintama'));
     const { field, user, onSelect } = open();
     await user.type(field, 'gint');
-    await screen.findByRole('option');
+    await vi.waitFor(() => expect(status()).toHaveTextContent('No anime matches'));
 
     fireEvent.compositionStart(field);
     fireEvent.change(field, { target: { value: 'gintたま' } });
+    expect(status()).toHaveTextContent('Searching');
+    await screen.findByRole('option');
+    expect(asked()).toEqual(['gint', 'gintたま']);
+
     for (const key of ['ArrowDown', 'Enter', 'Escape']) {
       fireEvent.keyDown(field, { key, isComposing: true });
       fireEvent.keyDown(field, { key, keyCode: 229 });
     }
-    await act(() => new Promise((ok) => setTimeout(ok, 60)));
     expect(onSelect).not.toHaveBeenCalled();
     expect(field).toHaveValue('gintたま');
     expect(screen.getByRole('option')).toHaveAttribute('aria-selected', 'false');
-    expect(asked()).toEqual(['gint']);
-
-    fireEvent.compositionEnd(field);
-    await vi.waitFor(() => expect(asked()).toEqual(['gint', 'gintたま']));
   });
 
   it('tries the same title again after running out of searches', async () => {
