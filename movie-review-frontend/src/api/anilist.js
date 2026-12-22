@@ -11,7 +11,8 @@
  */
 import { api, looksAsleep, visitorError, wakeBackend } from './client';
 
-async function query(operation, variables, { retried = false } = {}) {
+async function query(operation, variables, options = {}) {
+  const { retried = false, onWaking, stillWanted = () => true } = options;
   try {
     const { data } = await api.post(
       '/anilist/graphql',
@@ -32,8 +33,11 @@ async function query(operation, variables, { retried = false } = {}) {
     // A sleeping instance is not a broken feature. Start it, wait, try once
     // more, and only then report a failure.
     if (!retried && looksAsleep(error)) {
+      onWaking?.();
       const awake = await wakeBackend();
-      if (awake) return query(operation, variables, { retried: true });
+      // A search typed over while the server started is not worth a request.
+      if (awake && !stillWanted()) throw visitorError('Superseded.');
+      if (awake) return query(operation, variables, { ...options, retried: true });
       throw visitorError(
         'The server was asleep and did not wake in time. It is on a free ' +
           'instance; give it a moment and try again.'
@@ -92,6 +96,42 @@ export async function popularAnime(page = 1, perPage = 20) {
 export async function searchAnime(search, perPage = 12) {
   const data = await query('search', { search, perPage });
   return data.Page.media.map(toEntry);
+}
+
+const suggestions = new Map();
+
+/** The text the server searches for: spelling that differs only in case or spacing is one. */
+export const searchText = (text) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Titles to choose from while one is being typed, remembered for the life of
+ * the page so that deleting back to an earlier spelling asks nothing.
+ *
+ * @param {string} text at least two characters once trimmed
+ * @param {{onWaking?: () => void, stillWanted?: () => boolean}} [options]
+ */
+export function suggestAnime(text, options) {
+  const search = searchText(text);
+  if (suggestions.has(search)) return suggestions.get(search);
+
+  const promise = query('suggest', { search }, options)
+    .then((data) =>
+      data.Page.media.map((media) => ({
+        id: media.id,
+        title: media.title?.english || media.title?.romaji || 'Untitled',
+        format: media.format,
+        status: media.status,
+        startDate: media.startDate,
+        cover: media.coverImage?.medium || null,
+      }))
+    )
+    .catch((error) => {
+      suggestions.delete(search);
+      throw error;
+    });
+
+  suggestions.set(search, promise);
+  return promise;
 }
 
 /**

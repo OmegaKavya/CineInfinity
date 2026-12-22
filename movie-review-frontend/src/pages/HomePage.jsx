@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import Hero from '../components/Hero';
+import AnimeSearch from '../components/AnimeSearch';
 import Catalogue from '../components/Catalogue';
 import Trending from '../components/Trending';
 import SearchNotice from '../components/SearchNotice';
@@ -50,7 +51,9 @@ export default function HomePage() {
           onRetry={anime.retry}
           filterable
           onSelect={(item) => navigate(`/anime/${item.id}`)}
-        />
+        >
+          <AnimeSearch onSelect={(item) => navigate(`/anime/${item.id}`)} />
+        </Catalogue>
 
         <Catalogue
           title="Hollywood"

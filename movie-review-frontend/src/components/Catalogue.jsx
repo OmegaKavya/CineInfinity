@@ -28,7 +28,7 @@ function displayScore(item) {
 }
 
 export default function Catalogue({
-  title, subtitle, items, loading, error, onSelect, onRetry, filterable = false,
+  title, subtitle, items, loading, error, onSelect, onRetry, filterable = false, children,
 }) {
   const [sort, setSort] = useState('default');
   const [decade, setDecade] = useState(null);
@@ -100,6 +100,8 @@ export default function Catalogue({
           </button>
         </div>
       </header>
+
+      {children}
 
       {filterable && !loading && !error && items.length > 0 && (
         <div className="catalogue__filters">
