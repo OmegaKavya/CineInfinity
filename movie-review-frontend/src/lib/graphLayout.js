@@ -138,6 +138,19 @@ function releasedAfter(a, b) {
   return Boolean(a.month && b.month) && a.month > b.month;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The release date as printed on a node. The month is included when known,
+ * because an arrow can be marked backwards on months alone, and two nodes
+ * that both read "2020" would then give no sign of why.
+ */
+export function releaseLabel(startDate) {
+  if (!startDate?.year) return 'year unknown';
+  const month = MONTHS[startDate.month - 1];
+  return month ? `${month} ${startDate.year}` : String(startDate.year);
+}
+
 /**
  * What to draw for a resolved franchise: the essential entries (or the whole
  * story order when nothing is essential) and the dependency edges between

@@ -137,7 +137,7 @@ export default function HowPage() {
             <h2><span>1</span> The graph, as fetched</h2>
             <p>
               Columns are dependency depth: everything in a column depends on
-              something in the one before it. Watch the years. Where they run
+              something in the one before it. Watch the dates. Where they run
               backwards against an edge, release order and story order
               disagree, and that is the case this resolver exists for.
             </p>

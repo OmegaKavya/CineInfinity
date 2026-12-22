@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { depths, layout, dependencyEdge, drawableFranchise } from './graphLayout';
+import { depths, layout, dependencyEdge, drawableFranchise, releaseLabel } from './graphLayout';
 
 describe('depth', () => {
   it('places a root at zero and each dependant after it', () => {
@@ -141,5 +141,19 @@ describe('drawableFranchise', () => {
     expect(marked([{ id: 1, startDate: { year: 2020, month: 2 } }, { id: 2, startDate: { year: 2020, month: 11 } }])).toBe(false);
     // Within one year an unknown month cannot be ordered, so it is not marked.
     expect(marked([{ id: 1, startDate: { year: 2020, month: 11 } }, { id: 2, startDate: { year: 2020, month: null } }])).toBe(false);
+  });
+});
+
+describe('release label', () => {
+  it('prints the month only when it is known, and says when the year is not', () => {
+    const cases = [
+      [{ year: 2020, month: 11 }, 'Nov 2020'],
+      [{ year: 2020, month: 1 }, 'Jan 2020'],
+      [{ year: 2020, month: null }, '2020'],
+      [{ year: 2020 }, '2020'],
+      [{ year: null, month: 4 }, 'year unknown'],
+      [undefined, 'year unknown'],
+    ];
+    for (const [date, label] of cases) expect(releaseLabel(date)).toBe(label);
   });
 });
