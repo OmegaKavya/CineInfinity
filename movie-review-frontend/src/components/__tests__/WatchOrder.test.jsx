@@ -176,4 +176,52 @@ describe('WatchOrder', () => {
     expect(screen.getByText(/contradicts itself/)).toBeInTheDocument();
     expect(releaseNotes()).toEqual({ contrast: null, ordinals: [] });
   });
+
+  it('says the same from either side of a pair that shares a release date', async () => {
+    const date = { year: 2016, month: 1 };
+    const pair = {
+      1: entry(1, 'Sequel', date, [['PREQUEL', 2]]),
+      2: entry(2, 'Prequel', date, [['SEQUEL', 1]]),
+    };
+    const seen = [];
+    for (const seed of [1, 2]) {
+      const { unmount } = await show(pair, seed);
+      const notes = {
+        ...releaseNotes(),
+        agree: Boolean(screen.queryByText(/happen to agree/)),
+      };
+      await userEvent.click(screen.getByRole('tab', { name: 'Release order' }));
+      const released = screen.getAllByRole('listitem')
+        .map((row) => row.querySelector('strong').textContent);
+      seen.push({ ...notes, released });
+      unmount();
+    }
+
+    expect(seen[0]).toEqual(seen[1]);
+    expect(seen[0]).toMatchObject({ contrast: null, ordinals: [], agree: false });
+  });
+
+  it('does not take a year without a month, or no year, as an order', async () => {
+    for (const unknown of [{ year: 2009 }, { year: null }]) {
+      const { unmount } = await show({
+        1: entry(1, 'Series', { year: 2009, month: 7 }, [['PREQUEL', 2]]),
+        2: entry(2, 'Prequel', unknown, [['SEQUEL', 1]]),
+      });
+      expect(releaseNotes()).toEqual({ contrast: null, ordinals: [] });
+      unmount();
+    }
+  });
+
+  it('numbers only the entries whose release place is settled', async () => {
+    const tied = { year: 2016, month: 1 };
+    await show({
+      1: entry(1, 'Series', { year: 2009, month: 7 }, [['PREQUEL', 2]]),
+      2: entry(2, 'Prequel', tied, [['SEQUEL', 1], ['SIDE_STORY', 3]]),
+      3: entry(3, 'Side', tied),
+    });
+
+    const { contrast, ordinals } = releaseNotes();
+    expect(contrast).toMatch(/start you on Series/);
+    expect(ordinals).toEqual(['Series']);
+  });
 });

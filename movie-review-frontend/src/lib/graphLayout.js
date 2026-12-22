@@ -132,7 +132,7 @@ const TYPE_RANK = ['SEQUEL', 'PREQUEL', 'SIDE_STORY'];
  * answer false rather than reach the comparison. Within one year the months
  * decide, and only when both are known: an unknown month is not January.
  */
-function releasedAfter(a, b) {
+export function releasedAfter(a, b) {
   if (!a?.year || !b?.year) return false;
   if (a.year !== b.year) return a.year > b.year;
   return Boolean(a.month && b.month) && a.month > b.month;

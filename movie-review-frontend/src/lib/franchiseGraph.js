@@ -228,7 +228,9 @@ export function storyOrder({ entries, edges }, options = {}) {
     if (kind !== 0) return kind;
     const boundary = (incomplete.has(a) ? 1 : 0) - (incomplete.has(b) ? 1 : 0);
     if (boundary !== 0) return boundary;
-    return releaseKey(entries.get(a)) - releaseKey(entries.get(b));
+    // The id settles a shared date, so the order does not depend on which
+    // entry the traversal started from.
+    return releaseKey(entries.get(a)) - releaseKey(entries.get(b)) || a - b;
   };
 
   const queue = ids.filter((id) => indegree.get(id) === 0).sort(byRank);
@@ -282,7 +284,7 @@ export function watchOrders(graph, seedId) {
 
   return {
     release: [...entries.keys()]
-      .sort((a, b) => releaseKey(entries.get(a)) - releaseKey(entries.get(b)))
+      .sort((a, b) => releaseKey(entries.get(a)) - releaseKey(entries.get(b)) || a - b)
       .map(decorate),
     story,
     essential: story.filter((e) => e.kind === 'main'),
