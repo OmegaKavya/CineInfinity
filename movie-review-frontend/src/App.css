@@ -264,7 +264,13 @@ body.dark-mode .navbar-search {
 }
 
 /* Suggestions Dropdown */
+/* The panel is near-black in both themes, so the colour tokens inside it take
+   their dark values; the light theme's ink would be unreadable on it. */
 .suggestions-dropdown {
+  --ink: #fff;
+  --ink-dim: #ccc;
+  --panel-raised: #2a2a3b;
+  color: var(--ink);
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
