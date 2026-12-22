@@ -1,18 +1,12 @@
 /**
  * AniList, through our own backend.
  *
- * This called graphql.anilist.co straight from the browser, on the reasoning
- * that a public API needing no key needs no proxy. Production disagreed.
- *
- * AniList rate-limits per client IP, and from the browser the client is the
- * visitor. People on one network exhaust the budget for each other, and the
- * failure arrives as an opaque CORS error rather than a 429, because the
- * rate-limit response carries no CORS headers. The portfolio's embedded demo
- * hit exactly this and fell back to its saved run.
- *
- * Proxied, the client is one server with one budget, responses are cached
- * for an hour across every visitor, and a rate limit comes back as a 429 the
- * UI can actually explain. The query documents live on the server, so this
+ * AniList rate-limits per client IP. Called from the browser, people on one
+ * network would exhaust the budget for each other and the refusal would
+ * arrive as an opaque CORS error, since a 429 carries no CORS headers.
+ * Through the backend there is one client and one budget, responses are
+ * cached for an hour across every visitor, and a rate limit comes back as a
+ * 429 the UI can explain. The query documents live on the server, so this
  * sends an operation name rather than arbitrary GraphQL.
  */
 import { api, looksAsleep, visitorError, wakeBackend } from './client';
@@ -76,10 +70,10 @@ function toEntry(media) {
   };
 }
 
-// The documents themselves now live in the backend, at
-// movie-review-backend/lib/anilistQueries.js. They still request the ranked
-// tag profile with its spoiler flags, which is what the "if you liked this"
-// scoring reads, and the typed relation edges the resolver walks.
+// The documents live in the backend, at movie-review-backend/lib/anilistQueries.js.
+// They request the ranked tag profile with its spoiler flags, which is what
+// the "if you liked this" scoring reads, and the typed relation edges the
+// resolver walks.
 
 /** Popular anime, for the catalogue grid. */
 export async function popularAnime(page = 1, perPage = 20) {
@@ -104,7 +98,7 @@ export async function searchAnime(search, perPage = 12) {
  * Memoised for the life of the page because the watch-order traversal
  * revisits entries constantly: every sequel names its prequel, so a franchise
  * of twenty entries would otherwise be fetched roughly twice over, and
- * AniList rate-limits at 90 requests a minute.
+ * AniList limits how many requests one address may make per minute.
  */
 const cache = new Map();
 

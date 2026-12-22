@@ -229,10 +229,9 @@ router.get("/search", validateMovieQuery, async (req, res) => {
  * actually separates a Hollywood catalogue from a Bollywood one - region
  * codes describe where a film was released, not what it is.
  *
- * Anime is deliberately absent: the frontend fetches it from AniList, whose
- * API needs no key, allows browser requests, and carries the relation edges
- * the watch-order feature depends on. Proxying it here would add a hop for
- * nothing.
+ * Anime is not served here. It comes from AniList, the only source carrying
+ * the relation edges the watch-order feature depends on, through its own
+ * router (routes/anilistRoutes.js), which has a separate cache and limiter.
  */
 const CATALOGUES = {
   hollywood: { with_original_language: "en", sort_by: "popularity.desc" },

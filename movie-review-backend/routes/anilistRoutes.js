@@ -9,19 +9,13 @@ const ENDPOINT = "https://graphql.anilist.co";
 /**
  * AniList, proxied.
  *
- * It used to be called straight from the browser, on the reasoning that a
- * public API needing no key needs no proxy. That was wrong for two reasons
- * visible in production.
- *
  * AniList rate-limits per client IP. Called from the browser the client is
- * the visitor, so a few people on one office or campus network exhaust the
- * budget for each other, and the failure arrives as an opaque CORS error
- * because the 429 carries no CORS headers. Called from here the client is
- * one server, the limit is one budget we control, and the cache below means
- * most requests never reach AniList at all.
- *
- * It also means the resolver's data path is ours end to end: the same cache,
- * the same error shape and the same health reporting as every other upstream.
+ * the visitor, so a few people on one network exhaust the budget for each
+ * other, and the failure arrives as an opaque CORS error because the 429
+ * carries no CORS headers. Called from here the client is one server, the
+ * limit is one budget, and the cache below means most requests never reach
+ * AniList at all. The resolver's data path then shares the cache, the error
+ * shape and the health reporting of every other upstream.
  */
 
 // Only these operations are forwarded. An open GraphQL proxy would let
@@ -34,12 +28,9 @@ const { UPSTREAM_UNAVAILABLE } = require("../lib/upstream");
 // repeats, but neither bounds how often one caller causes an upstream
 // request. `variables` is part of the cache key, so distinct variables evict
 // the working set and every request after that is forwarded to AniList from
-// this server's address - the one that gets blocked. The global limiter in
-// server.js is a ceiling for the whole service; this one is for this route.
-//
-// The portfolio carries its own copy of this proxy and was given the same
-// limit first. This file was missed, which is the recurring shape of defects
-// in these repositories: the second copy of something.
+// this server's address, which is the one that gets blocked. The global
+// limiter in server.js is a ceiling for the whole service; this one is for
+// this route.
 const anilistLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 120,
@@ -108,9 +99,8 @@ module.exports = function createAnilistRouter(cache) {
       if (upstream === 429) {
         return res.status(429).json({ error: "AniList is rate-limiting. Try again shortly." });
       }
-      // The detail goes to the log, not the response. It used to be sent as
-      // the error text, and the browser showed visitors things like
-      // "getaddrinfo ENOTFOUND graphql.anilist.co".
+      // The detail goes to the log, not the response: it can name hosts and
+      // resolver errors that mean nothing to a visitor.
       console.error(`AniList ${operation} request failed:`, error.message);
       // Tagged so the frontend does not take it for a sleeping server.
       res.status(502).json({ error: "Could not reach AniList.", code: UPSTREAM_UNAVAILABLE });

@@ -15,13 +15,9 @@ import './App.css';
 /**
  * CineInfinity.
  *
- * This file was 452 lines holding fourteen pieces of useState. What is left
- * is a router: the shell, and five addresses.
- *
- * Routing replaced a single page that kept the current film in state behind
- * a "?film=" parameter. That worked for sharing a link and for nothing else:
- * the back button left the app, a film could not be linked to from inside
- * it, and every destination shared one scroll position.
+ * A router: the shell, and six addresses. Each destination is a real route,
+ * so the back button, links from inside the app and per-page scroll position
+ * all work.
  *
  * Authentication guards exactly one route. Browsing, searching, reading
  * reviews and the watch-order resolver are open to everyone, because a

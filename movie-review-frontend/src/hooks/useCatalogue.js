@@ -6,8 +6,8 @@ import { popularAnime } from '../api/anilist';
  * Load one browsable catalogue.
  *
  * Hollywood and Bollywood come from our backend, which holds the TMDb key.
- * Anime comes straight from AniList, which needs no key and is the only
- * source carrying the relation edges the watch-order feature reads.
+ * Anime comes from AniList through the backend's proxy, the only source
+ * carrying the relation edges the watch-order feature reads.
  *
  * Each catalogue loads independently, so a failure in one leaves the other
  * two on screen rather than emptying the page.
