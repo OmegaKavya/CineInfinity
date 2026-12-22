@@ -51,9 +51,10 @@ const searchLimiter = rateLimit({
   message: { error: "Too many searches. Please try again shortly." },
 });
 
-// Result count for each operation that takes a title.
+// Most results, and fewest letters, for each operation that takes a title. One
+// letter is a whole title now and then, but as a suggestion it matches anything.
 const SEARCH_SIZE = { search: 12, suggest: 8 };
-const MIN_SEARCH_LENGTH = 2;
+const MIN_SEARCH_LENGTH = { search: 1, suggest: 2 };
 const MAX_SEARCH_LENGTH = 100;
 
 /**
@@ -65,7 +66,7 @@ function searchVariables(operation, variables) {
   const { search, perPage } = variables || {};
   if (typeof search !== "string") return null;
   const text = search.trim().replace(/\s+/g, " ").toLowerCase();
-  if (text.length < MIN_SEARCH_LENGTH || text.length > MAX_SEARCH_LENGTH) return null;
+  if (text.length < MIN_SEARCH_LENGTH[operation] || text.length > MAX_SEARCH_LENGTH) return null;
   const most = SEARCH_SIZE[operation];
   const asked = Number.isInteger(perPage) && perPage > 0 ? perPage : most;
   return { search: text, perPage: Math.min(asked, most) };
@@ -100,7 +101,8 @@ module.exports = function createAnilistRouter(cache) {
     const { operation } = req.body || {};
     let { variables } = req.body || {};
 
-    const document = OPERATIONS[operation];
+    // Own keys only: "constructor" is a property of every object.
+    const document = Object.hasOwn(OPERATIONS, operation) ? OPERATIONS[operation] : undefined;
     if (!document) {
       return res.status(400).json({
         error: `Unknown operation. Expected one of: ${Object.keys(OPERATIONS).join(", ")}.`,
@@ -115,7 +117,7 @@ module.exports = function createAnilistRouter(cache) {
       variables = searchVariables(operation, variables);
       if (!variables) {
         return res.status(400).json({
-          error: `A search needs ${MIN_SEARCH_LENGTH} to ${MAX_SEARCH_LENGTH} characters.`,
+          error: `A search needs ${MIN_SEARCH_LENGTH[operation]} to ${MAX_SEARCH_LENGTH} characters.`,
         });
       }
     }

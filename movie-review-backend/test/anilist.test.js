@@ -67,6 +67,19 @@ test("a search too short or too long to mean anything is refused here", async ()
   assert.strictEqual(sent.length, 0);
 });
 
+test("a one-letter title can be searched for, but not suggested", async () => {
+  assert.strictEqual((await ask("search", { search: "K" })).status, 200);
+  assert.strictEqual((await ask("search", { search: "  " })).status, 400);
+  assert.strictEqual((await ask("suggest", { search: "K" })).status, 400);
+});
+
+test("a name every object inherits is not an operation", async () => {
+  for (const operation of ["constructor", "toString", "__proto__"]) {
+    assert.strictEqual((await ask(operation, { a: 1 })).status, 400, operation);
+  }
+  assert.strictEqual(sent.length, 0);
+});
+
 test("running out of title searches leaves watch orders working", async () => {
   let status = 200;
   for (let i = 0; i < 130 && status === 200; i += 1) {
