@@ -216,6 +216,98 @@ describe('watchOrders', () => {
   });
 });
 
+/** A small franchise with every kind of link, format, status and gap, from a seed number. */
+function generate(run) {
+  let state = run + 1;
+  const random = () => {
+    state = (state * 48271) % 2147483647;
+    return state / 2147483647;
+  };
+  const pick = (list) => list[Math.floor(random() * list.length)];
+
+  const size = 2 + Math.floor(random() * 6);
+  const all = {};
+  for (let id = 1; id <= size; id += 1) {
+    all[id] = {
+      id,
+      title: random() < 0.15 ? `Part ${id} Recap` : `Part ${id}`,
+      format: pick(['TV', 'TV', 'TV', 'MOVIE', 'SPECIAL', 'MUSIC']),
+      episodes: pick([1, 12]),
+      status: pick(['FINISHED', 'FINISHED', 'FINISHED', 'NOT_YET_RELEASED', 'CANCELLED']),
+      startDate: { year: pick([2001, 2002, 2003, null]), month: pick([1, 6, undefined]) },
+      relations: [],
+    };
+  }
+  const link = (from, relationType, to) => all[from].relations.push({ id: to, relationType, type: 'ANIME' });
+  for (let id = 2; id <= size; id += 1) {
+    const other = 1 + Math.floor(random() * (id - 1));
+    const [from, to] = random() < 0.5 ? [id, other] : [other, id];
+    link(from, pick(['SEQUEL', 'PREQUEL', 'SIDE_STORY', 'SPIN_OFF', 'SUMMARY', 'ALTERNATIVE', 'ALTERNATIVE']), to);
+  }
+  // Sometimes a prequel that cannot be fetched.
+  if (random() < 0.3) link(1 + Math.floor(random() * size), 'PREQUEL', 99);
+  return { all, seed: 1 + Math.floor(random() * size) };
+}
+
+const KIND_WORDS = { 'main entries': 'main', 'side stories': 'side', recaps: 'recap', promos: 'promo' };
+
+/**
+ * Every claim about order in the reasons, checked against the story order
+ * itself. Two entries were ready at the same time if neither was placed before
+ * all the prequels of the other had been.
+ */
+function claimsOf(graph, orders, reasons) {
+  const place = new Map(orders.story.map((e, i) => [e.id, i]));
+  const readyAt = new Map(orders.story.map((e) => [e.id, 0]));
+  for (const { from, to, type } of graph.edges) {
+    if (type !== 'PREQUEL' && type !== 'SEQUEL') continue;
+    const [first, then] = type === 'PREQUEL' ? [to, from] : [from, to];
+    readyAt.set(then, Math.max(readyAt.get(then), place.get(first) + 1));
+  }
+  const stuck = new Set(orders.cycles);
+  const together = (a, b) => a !== b && !stuck.has(a) && !stuck.has(b) &&
+    readyAt.get(a) <= place.get(b) && readyAt.get(b) <= place.get(a);
+  const missing = new Set(orders.incomplete);
+  const out = (e) => e.status !== 'NOT_YET_RELEASED' && !(e.status === 'CANCELLED' && !e.startDate.year);
+  const date = (e) => e.startDate.year * 100 + (e.startDate.month || 0);
+
+  const claims = [];
+  for (const entry of orders.story) {
+    const { id } = entry;
+    let { text, other } = reasons.get(id);
+    const at = place.get(id);
+    const claim = (kind, held) => claims.push([`${kind}: ${entry.title}: ${reasons.get(id).text}`, held]);
+    const all = (kind, rivals) => claim(kind, rivals.every((r) => !together(id, r.id) || place.get(r.id) < at));
+    const peers = orders.story.filter((e) => e.kind === entry.kind && !missing.has(e.id));
+    const take = (pattern, check) => {
+      const found = text.match(pattern);
+      if (found) {
+        check(found);
+        text = text.replace(found[0], '');
+      }
+    };
+
+    take(/Sequel to .*? on AniList, so it comes after it\./, () => claim('after', place.get(other) < at));
+    take(/Prequel to .*? on AniList, so it comes before it\./, () => claim('before', place.get(other) > at));
+    take(/As a [a-z ]+? it sorts behind (.*?) ready at the same time\./, ([, list]) => {
+      const kinds = list.split(/, | and /).map((words) => KIND_WORDS[words]);
+      all('behind kinds', orders.story.filter((e) => kinds.includes(e.kind)));
+    });
+    take(/so it sorts behind other .*? with nothing missing, and its place is approximate\./,
+      () => all('behind nothing missing', peers));
+    take(/so it sorts behind (dated, )?released .*? ready at the same time\./, ([, dated]) =>
+      all('behind released', peers.filter((e) => out(e) && (!dated || e.startDate.year))));
+    take(/Among .*? ready at the same time, it goes by release date\./, () => claim('by date', peers
+      .filter((r) => together(id, r.id) && out(r) && r.startDate.year && date(r) !== date(entry))
+      .every((r) => (date(r) < date(entry)) === (place.get(r.id) < at))));
+
+    // Nothing else may speak of order without being checked above.
+    const unchecked = text.replace(/neither before nor after/, '').match(/behind|before|after|by release date/);
+    if (unchecked) claim('unchecked', false);
+  }
+  return claims;
+}
+
 describe('placementReasons', () => {
   const entry = (id, title, year, relations = [], extra = {}) => ({
     id, title, format: 'TV', startDate: { year, month: 1 },
@@ -255,16 +347,32 @@ describe('placementReasons', () => {
     ]);
 
     expect(found.Other).toBe(
-      'No prequel or sequel link to another entry listed here places it. It is placed by release date among the entries that could come next.');
-    expect(found.Side).toBe(
-      'AniList lists it as a side story of Series, which does not set its position. ' +
-      'As a side story it sorts behind main entries, then by release date.');
-    expect(found.Digest).toBe(
       'No prequel or sequel link to another entry listed here places it. ' +
-      'As a recap it sorts behind main entries, then by release date.');
+      'Among main entries ready at the same time, it goes by release date.');
+    // The link to the opened series is what ranks it, so it cannot be said to do nothing.
+    expect(found.Side).toBe(
+      'AniList lists it as a side story of Series. That link puts it neither before nor after Series, ' +
+      'but it does rank it as a side story. ' +
+      'As a side story it sorts behind main entries ready at the same time. ' +
+      'Among side stories ready at the same time, it goes by release date.');
+    expect(found.Digest).toContain(
+      'As a recap it sorts behind main entries and side stories ready at the same time.');
     expect(found.Film).toBe(
       'No prequel or sequel link to another entry listed here places it. ' +
-      'It is not out yet, so release date puts it late.');
+      'It is not out yet, so it sorts behind released main entries ready at the same time.');
+  });
+
+  it('says an undated cancelled entry was cancelled, and what a promo sorts behind', async () => {
+    const found = await reasons([
+      entry(1, 'Series', 2009, [['ALTERNATIVE', 2], ['ALTERNATIVE', 3]]),
+      entry(2, 'Dropped', null, [], { status: 'CANCELLED' }),
+      entry(3, 'Clip', 2010, [], { format: 'MUSIC' }),
+    ]);
+
+    expect(found.Dropped).toContain('It was cancelled, so it sorts behind released main entries');
+    expect(found.Dropped).not.toContain('not out yet');
+    expect(found.Clip).toContain(
+      'As a promo it sorts behind main entries, side stories and recaps ready at the same time.');
   });
 
   it('names a prequel that is not listed instead of claiming a date placed it', async () => {
@@ -282,7 +390,9 @@ describe('placementReasons', () => {
       entry(1, 'Series', 2009, [['SIDE_STORY', 2]]),
       entry(2, 'Spin', 2010, [['PREQUEL', 3]]),
     ]);
-    expect(alone.Spin).toContain('AniList says its prequel is not listed here, so its place is approximate.');
+    expect(alone.Spin).toContain(
+      'Its prequel is not listed here, so it sorts behind other side stories with nothing missing, ' +
+      'and its place is approximate.');
   });
 
   it('calls the place a guess where the links contradict each other', async () => {
@@ -293,6 +403,22 @@ describe('placementReasons', () => {
 
     expect(found.Left).toBe(
       'Links on AniList contradict each other here or just before, so its place is a guess.');
+  });
+
+  it('makes no claim about order that the order does not bear out', async () => {
+    const seen = new Set();
+    for (let run = 0; run < 3000; run += 1) {
+      const { all, seed } = generate(run);
+      const graph = await collectFranchise(seed, async (id) => all[id]);
+      const orders = watchOrders(graph, seed);
+      for (const [claim, held] of claimsOf(graph, orders, placementReasons(graph, orders))) {
+        expect(held, `franchise ${run}: ${claim}`).toBe(true);
+        seen.add(claim.split(':')[0]);
+      }
+    }
+    // Every kind of claim was actually made.
+    expect([...seen].sort()).toEqual(
+      ['after', 'before', 'behind kinds', 'behind nothing missing', 'behind released', 'by date']);
   });
 
   it('agrees with every arrow the graph draws', async () => {

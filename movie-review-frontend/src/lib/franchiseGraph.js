@@ -54,26 +54,51 @@ const RECAP_PATTERN = /\b(recap|digest|compilation|summary|重|総集編)\b/i;
 const PROMO_FORMATS = new Set(['MUSIC', 'PV', 'CM']);
 
 /**
+ * The kinds, in the order the sort takes them among entries ready at the same
+ * time, with the words that explain each.
+ */
+const KINDS = [
+  { id: 'main', name: 'main entry', plural: 'main entries' },
+  { id: 'side', name: 'side story', plural: 'side stories' },
+  { id: 'recap', name: 'recap', plural: 'recaps' },
+  { id: 'promo', name: 'promo', plural: 'promos' },
+];
+const kindRank = (kind) => KINDS.findIndex((k) => k.id === kind);
+
+/** Relations from the opened series that say what kind of entry this is. */
+const KIND_BY_RELATION = {
+  SIDE_STORY: { kind: 'side', as: 'side story' },
+  SPIN_OFF: { kind: 'side', as: 'spin-off' },
+  SUMMARY: { kind: 'recap', as: 'summary' },
+};
+
+/**
+ * The kind of an entry, and `via`, the relation to the opened series when that
+ * is what decided it.
+ */
+function classification(entry, relationToSeed) {
+  const format = entry.format || '';
+  const title = entry.title || '';
+
+  if (PROMO_FORMATS.has(format)) return { kind: 'promo' };
+  if (RECAP_PATTERN.test(title)) return { kind: 'recap' };
+
+  // A SPECIAL with a single episode is usually an OVA bundled with a disc
+  // release: watchable, rarely required. Treated as a side entry rather than
+  // excluded, because some of them are genuinely good.
+  if (format === 'SPECIAL' && (entry.episodes || 0) <= 1) return { kind: 'side' };
+
+  const stated = KIND_BY_RELATION[relationToSeed];
+  return stated ? { kind: stated.kind, via: relationToSeed } : { kind: 'main' };
+}
+
+/**
  * What kind of thing is this entry, for the purpose of a watch order?
  *
  * @returns {'main'|'side'|'recap'|'promo'}
  */
 export function classify(entry, relationToSeed) {
-  const format = entry.format || '';
-  const title = entry.title || '';
-
-  if (PROMO_FORMATS.has(format)) return 'promo';
-  if (RECAP_PATTERN.test(title)) return 'recap';
-
-  // A SPECIAL with a single episode is usually an OVA bundled with a disc
-  // release: watchable, rarely required. Treated as a side entry rather than
-  // excluded, because some of them are genuinely good.
-  if (format === 'SPECIAL' && (entry.episodes || 0) <= 1) return 'side';
-
-  if (relationToSeed === 'SIDE_STORY' || relationToSeed === 'SPIN_OFF') return 'side';
-  if (relationToSeed === 'SUMMARY') return 'recap';
-
-  return 'main';
+  return classification(entry, relationToSeed).kind;
 }
 
 /**
@@ -301,19 +326,18 @@ export function watchOrders(graph, seedId) {
 
   const decorate = (id) => {
     const entry = entries.get(id);
-    return { ...entry, kind: classify(entry, relationToSeed.get(id)) };
+    return { ...entry, ...classification(entry, relationToSeed.get(id)) };
   };
 
   // Classification has to happen before ordering, because the ordering needs
   // it to break ties sensibly.
-  const KIND_RANK = { main: 0, side: 1, recap: 2, promo: 3 };
-  const rank = (entry) =>
-    KIND_RANK[classify(entry, relationToSeed.get(entry.id))] ?? 9;
+  const rank = (entry) => kindRank(classify(entry, relationToSeed.get(entry.id)));
 
   const { order, cycles, incomplete } = storyOrder(graph, { rank });
   const story = order.map(decorate);
 
   return {
+    seed: seedId,
     release: [...entries.keys()]
       .sort((a, b) => compareRelease(entries.get(a), entries.get(b)))
       .map(decorate),
@@ -326,16 +350,66 @@ export function watchOrders(graph, seedId) {
   };
 }
 
-const KIND_NAME = { side: 'side story', recap: 'recap', promo: 'promo' };
+const listed = (words) =>
+  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
-/** What orders an entry that no link does, in the terms storyOrder sorts by. */
-function unlinkedRule(entry) {
-  if (KIND_NAME[entry.kind]) {
-    return `As a ${KIND_NAME[entry.kind]} it sorts behind main entries, then by release date.`;
+/**
+ * What ranked an entry that no link holds, one sentence for each test storyOrder
+ * applies to it: its kind, then a missing prequel, then release.
+ */
+function rankingRule(entry, orders, missing) {
+  const rank = kindRank(entry.kind);
+  const { name, plural } = KINDS[rank];
+  const sentences = [];
+  if (rank > 0) {
+    const ahead = listed(KINDS.slice(0, rank).map((k) => k.plural));
+    sentences.push(`As a ${name} it sorts behind ${ahead} ready at the same time.`);
   }
-  if (unreleased(entry)) return 'It is not out yet, so release date puts it late.';
-  if (!entry.startDate?.year) return 'It has no release date, so it is placed late.';
-  return 'It is placed by release date among the entries that could come next.';
+
+  if (orders.incomplete.includes(entry.id)) {
+    const which = missing?.title ? `, ${missing.title},` : '';
+    sentences.push(
+      `Its prequel${which} is not listed here, so it sorts behind other ${plural} with nothing missing, ` +
+      'and its place is approximate.');
+    return sentences.join(' ');
+  }
+
+  // Those with a prequel missing sort behind whatever their dates, so a claim
+  // about dates has to leave them out.
+  const peers = orders.story.some((e) => e.kind === entry.kind && orders.incomplete.includes(e.id))
+    ? `${plural} with no prequel missing`
+    : plural;
+  if (unreleased(entry)) {
+    const why = entry.status === 'CANCELLED' ? 'It was cancelled' : 'It is not out yet';
+    sentences.push(`${why}, so it sorts behind released ${peers} ready at the same time.`);
+  } else if (!entry.startDate?.year) {
+    sentences.push(`It has no release date, so it sorts behind dated, released ${peers} ready at the same time.`);
+  } else {
+    sentences.push(`Among ${peers} ready at the same time, it goes by release date.`);
+  }
+  return sentences.join(' ');
+}
+
+/** How the reason opens for an entry that no link holds in place. */
+function unlinkedLead(entry, orders, parent, title) {
+  if (entry.via) {
+    const seed = title.get(orders.seed);
+    const { as } = KIND_BY_RELATION[entry.via];
+    const ranked = KINDS[kindRank(entry.kind)].name;
+    return {
+      lead: `AniList lists it as a ${as} of ${seed}. That link puts it neither before nor after ${seed}, ` +
+        `but it does rank it as a ${ranked}.`,
+      other: orders.seed,
+    };
+  }
+  if (parent !== undefined) {
+    const name = title.get(parent);
+    return {
+      lead: `AniList lists it as a side story of ${name}. That link puts it neither before nor after ${name}.`,
+      other: parent,
+    };
+  }
+  return { lead: 'No prequel or sequel link to another entry listed here places it.' };
 }
 
 /**
@@ -383,14 +457,7 @@ export function placementReasons(graph, orders) {
       return [id, { text: `Prequel to ${title.get(before)} on AniList, so it comes before it.${unlisted}`, other: before }];
     }
 
-    const parent = sideStoryOf.get(id);
-    const lead = parent !== undefined
-      ? `AniList lists it as a side story of ${title.get(parent)}, which does not set its position.`
-      : 'No prequel or sequel link to another entry listed here places it.';
-    // A missing prequel also ranks it behind others of its kind.
-    const rule = missing
-      ? `AniList says its prequel${missing.title ? `, ${missing.title},` : ''} is not listed here, so its place is approximate.`
-      : unlinkedRule(entry);
-    return [id, { text: `${lead} ${rule}`, other: parent }];
+    const { lead, other } = unlinkedLead(entry, orders, sideStoryOf.get(id), title);
+    return [id, { text: `${lead} ${rankingRule(entry, orders, missing)}`, other }];
   }));
 }
