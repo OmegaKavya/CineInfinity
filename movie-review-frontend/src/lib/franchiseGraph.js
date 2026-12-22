@@ -48,7 +48,7 @@ const TRAVERSABLE = new Set([
 ]);
 
 /** Only these edges order the story. The rest describe branches. */
-const SPINE = new Set(['PREQUEL', 'SEQUEL']);
+export const SPINE = new Set(['PREQUEL', 'SEQUEL']);
 
 const RECAP_PATTERN = /\b(recap|digest|compilation|summary|重|総集編)\b/i;
 const PROMO_FORMATS = new Set(['MUSIC', 'PV', 'CM']);

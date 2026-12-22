@@ -136,10 +136,12 @@ export default function HowPage() {
           <section className="how__step">
             <h2><span>1</span> The graph, as fetched</h2>
             <p>
-              Columns are dependency depth: everything in a column depends on
-              something in the one before it. Watch the dates. Where they run
-              backwards against an edge, release order and story order
-              disagree, and that is the case this resolver exists for.
+              Each arrow runs from an entry to one that needs it first, and
+              columns follow the arrows. A dashed line with no arrowhead is a
+              side story: it sets no order, and its column is only where it is
+              drawn. Watch the dates. Where they run backwards against an
+              arrow, release order and story order disagree, and that is the
+              case this resolver exists for.
             </p>
             <FranchiseGraph drawn={state.drawn} />
             <p className="how__caption">

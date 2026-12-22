@@ -42,3 +42,19 @@ describe('FranchiseGraph titles', () => {
     expect(labels).toEqual(titles);
   });
 });
+
+describe('FranchiseGraph side stories', () => {
+  it('gives an arrowhead only to a line that sets an order', () => {
+    const entries = [1, 2, 3].map((id) => ({ id, title: `T${id}`, kind: 'main', startDate: { year: 2000 + id } }));
+    const graph = { edges: [
+      { from: 1, to: 2, type: 'SEQUEL' },
+      { from: 2, to: 3, type: 'SIDE_STORY' },
+    ] };
+    const { drawn } = drawableFranchise(graph, { essential: entries, story: entries });
+    const { container } = render(<FranchiseGraph drawn={drawn} />);
+
+    const arrowed = (selector) => container.querySelector(`${selector} path`).getAttribute('marker-end');
+    expect(arrowed('.fgraph__edge.is-sequel')).toBe('url(#arrow)');
+    expect(arrowed('.fgraph__edge.is-side_story')).toBeNull();
+  });
+});

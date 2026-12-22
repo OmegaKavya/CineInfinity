@@ -13,7 +13,7 @@
  * whole argument of the page, drawn rather than asserted.
  */
 
-import { unreleased } from './franchiseGraph';
+import { SPINE, unreleased } from './franchiseGraph';
 
 /**
  * Longest path from any root, which is the column a node belongs in.
@@ -204,13 +204,19 @@ export function drawableFranchise(graph, orders) {
       merged.set(key, edge);
     }
   }
-  const edges = [...merged.values()].map((edge) => ({
-    ...edge,
-    // A prequel released after the entry it leads into, so the arrow points
-    // forwards while the dates run backwards: the case the page is about.
-    // Every link is a PREQUEL from one end and a SEQUEL from the other, so
-    // the relation type cannot single these out; the dates can.
-    backwards: releasedLater(byId.get(edge.from), byId.get(edge.to)),
-  }));
+  const edges = [...merged.values()].map((edge) => {
+    // Only the links the sort follows are an order. A side story is drawn
+    // beside its series, but may well be watched before it.
+    const ordering = SPINE.has(edge.type);
+    return {
+      ...edge,
+      ordering,
+      // A prequel released after the entry it leads into, so the arrow points
+      // forwards while the dates run backwards: the case the page is about.
+      // Every link is a PREQUEL from one end and a SEQUEL from the other, so
+      // the relation type cannot single these out; the dates can.
+      backwards: ordering && releasedLater(byId.get(edge.from), byId.get(edge.to)),
+    };
+  });
   return { spine, keep, drawn: layout(spine, edges) };
 }

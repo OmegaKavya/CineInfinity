@@ -415,30 +415,40 @@ describe('placementReasons', () => {
         expect(held, `franchise ${run}: ${claim}`).toBe(true);
         seen.add(claim.split(':')[0]);
       }
+      // What the graph draws as an arrow has to hold too.
+      const place = new Map(orders.story.map((e, i) => [e.id, i]));
+      for (const edge of drawableFranchise(graph, orders).drawn.edges.filter((e) => e.ordering)) {
+        if (orders.cycles.includes(edge.from) || orders.cycles.includes(edge.to)) continue;
+        expect(place.get(edge.from), `franchise ${run}: arrow ${edge.type}`).toBeLessThan(place.get(edge.to));
+      }
     }
     // Every kind of claim was actually made.
     expect([...seen].sort()).toEqual(
       ['after', 'before', 'behind kinds', 'behind nothing missing', 'behind released', 'by date']);
   });
 
-  it('agrees with every arrow the graph draws', async () => {
-    const graph = await collectFranchise(1, fetchEntry);
+  it('agrees with every line the graph draws, arrow or not', async () => {
+    // Extra is a side story of the sequel, yet older, so the list has it first.
+    const all = Object.fromEntries([
+      entry(1, 'Series', 2009, [['SEQUEL', 2]]),
+      entry(2, 'Sequel', 2012, [['SIDE_STORY', 3]]),
+      entry(3, 'Extra', 2010),
+    ].map((e) => [e.id, e]));
+    const graph = await collectFranchise(1, async (id) => all[id]);
     const orders = watchOrders(graph, 1);
     const found = placementReasons(graph, orders);
     const { drawn } = drawableFranchise(graph, orders);
-    const arrows = drawn.edges.filter((e) => e.type !== 'SIDE_STORY');
-    expect(arrows.length).toBeGreaterThan(0);
+    const place = new Map(orders.story.map((e, i) => [e.id, i]));
 
-    for (const node of drawn.nodes) {
-      const into = arrows.filter((e) => e.to === node.id).map((e) => e.from);
-      const from = arrows.filter((e) => e.from === node.id).map((e) => e.to);
-      const { text, other } = found.get(node.id);
-      if (into.length) {
+    expect(drawn.edges.map((e) => [e.type, e.ordering])).toEqual([['SEQUEL', true], ['SIDE_STORY', false]]);
+    expect(place.get(3)).toBeLessThan(place.get(2));
+    for (const edge of drawn.edges) {
+      const { text } = found.get(edge.to);
+      if (edge.ordering) {
+        expect(place.get(edge.from)).toBeLessThan(place.get(edge.to));
         expect(text).toMatch(/^Sequel to /);
-        expect(into).toContain(other);
-      } else if (from.length) {
-        expect(text).toMatch(/^Prequel to /);
-        expect(from).toContain(other);
+      } else {
+        expect(text).toContain('puts it neither before nor after Sequel');
       }
     }
   });

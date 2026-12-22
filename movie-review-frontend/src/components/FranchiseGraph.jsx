@@ -51,7 +51,7 @@ export default function FranchiseGraph({ drawn, onSelect }) {
               <path
                 d={`M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`}
                 fill="none"
-                markerEnd="url(#arrow)"
+                markerEnd={edge.ordering ? 'url(#arrow)' : undefined}
               />
             </g>
           );

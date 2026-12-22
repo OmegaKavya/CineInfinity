@@ -11,7 +11,7 @@ const VIEWS = [
   { id: 'story', label: 'Story order', hint: 'Chronological. What most people mean by watch order.' },
   { id: 'essential', label: 'Essential only', hint: 'Story order with recaps, shorts and side stories removed.' },
   { id: 'release', label: 'Release order', hint: 'What aired when. Often tells the story out of sequence.' },
-  { id: 'graph', label: 'Graph', hint: 'Why the order is what it is: each arrow runs from an entry to one that needs it first. Select an entry to open its franchise.' },
+  { id: 'graph', label: 'Graph', hint: 'Why the order is what it is: each arrow runs from an entry to one that needs it first. A dashed line with no arrowhead joins a side story to its series and sets no order, whichever column it is drawn in. Select an entry to open its franchise.' },
 ];
 
 const ORDINAL_RULES = new Intl.PluralRules('en', { type: 'ordinal' });
