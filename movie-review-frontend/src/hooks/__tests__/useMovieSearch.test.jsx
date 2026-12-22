@@ -286,9 +286,12 @@ describe('resolving a catalogue card', () => {
     expect(api.get.mock.calls[0][0]).toBe('/movies/resolve/tmdb/1001');
   });
 
-  it('falls back to the title and year when the id lookup finds nothing', async () => {
+  const refusal = (status, data) =>
+    Object.assign(new Error('request failed'), { response: { status, data } });
+
+  it('falls back to the title and year when TMDb has no IMDb id', async () => {
     api.get
-      .mockRejectedValueOnce(Object.assign(new Error('nope'), { response: { status: 404 } }))
+      .mockRejectedValueOnce(refusal(404, { code: 'NO_IMDB_ID' }))
       .mockResolvedValueOnce({ data: { Title: 'Tenet', imdbID: 'tt6723592' } });
     const { result } = renderHook(() => useMovieSearch());
 
@@ -298,6 +301,53 @@ describe('resolving a catalogue card', () => {
     expect(film.imdbID).toBe('tt6723592');
     expect(api.get.mock.calls[1][0]).toBe('/movies/omdb/Tenet');
     expect(api.get.mock.calls[1][1].params).toEqual({ year: '2020' });
+  });
+
+  it('falls back when the server does not have the route yet', async () => {
+    api.get
+      .mockRejectedValueOnce(refusal(404, '<pre>Cannot GET /api/movies/resolve/tmdb/1</pre>'))
+      .mockResolvedValueOnce({ data: { Title: 'Tenet', imdbID: 'tt6723592' } });
+    const { result } = renderHook(() => useMovieSearch());
+
+    let film;
+    await act(async () => { film = await result.current.resolveByTitle('Tenet', '2020', 1); });
+
+    expect(film.imdbID).toBe('tt6723592');
+  });
+
+  it('shows an error instead of guessing when the id lookup fails', async () => {
+    const failures = [
+      Object.assign(new Error('timeout'), { code: 'ECONNABORTED' }),
+      refusal(429, { error: 'Too many requests' }),
+      refusal(502, { error: 'Upstream down', code: 'UPSTREAM_UNAVAILABLE' }),
+    ];
+    for (const failure of failures) {
+      api.get.mockReset();
+      api.get.mockRejectedValueOnce(failure)
+        .mockResolvedValue({ data: { Title: 'Another', imdbID: 'tt0000001' } });
+      const { result, unmount } = renderHook(() => useMovieSearch());
+
+      let film;
+      await act(async () => { film = await result.current.resolveByTitle('Twin', '2019', 1001); });
+
+      expect(film).toBeNull();
+      expect(api.get).toHaveBeenCalledTimes(1);
+      expect(result.current.error).not.toBe('');
+      unmount();
+    }
+  });
+
+  it('says not found, without guessing, when OMDb lacks the exact film', async () => {
+    api.get.mockRejectedValueOnce(refusal(404, { code: 'NOT_IN_OMDB' }))
+      .mockResolvedValue({ data: { Title: 'Another', imdbID: 'tt0000001' } });
+    const { result } = renderHook(() => useMovieSearch());
+
+    let film;
+    await act(async () => { film = await result.current.resolveByTitle('Twin', '2019', 1001); });
+
+    expect(film).toBeNull();
+    expect(api.get).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toMatch(/could not find "Twin"/i);
   });
 
   it('goes straight to the title when the card has no TMDb id', async () => {

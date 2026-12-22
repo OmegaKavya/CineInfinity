@@ -284,6 +284,38 @@ body.dark-mode .navbar-search {
   scrollbar-width: thin;
 }
 
+.home-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  width: min(32rem, calc(100% - 2rem));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  background: #0e0e16;
+  color: #fff;
+  border: 1px solid rgba(255, 0, 127, 0.45);
+  border-radius: 14px;
+  z-index: 1100;
+}
+
+.home-notice p {
+  margin: 0;
+}
+
+.home-notice button {
+  flex: none;
+  background: none;
+  color: #fff;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+
 .suggestions-dropdown--error {
   padding: 0.7rem 0.9rem;
   font-size: 0.85rem;

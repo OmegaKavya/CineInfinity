@@ -2,6 +2,18 @@ import { useCallback, useRef, useState } from 'react';
 import { api, readableError } from '../api/client';
 import { useDebounce } from './useDebounce';
 
+const notInDatabase = (title) => `Could not find "${title}" in the review database.`;
+
+/**
+ * Whether a failed id lookup leaves the title and year as a fair guess. A
+ * server without the route answers 404 with an HTML page rather than JSON.
+ */
+function mayGuessByTitle(error) {
+  if (error?.response?.status !== 404) return false;
+  const { data } = error.response;
+  return data?.code === 'NO_IMDB_ID' || typeof data === 'string';
+}
+
 /**
  * Search, autocomplete and keyboard navigation for the movie search box.
  *
@@ -181,9 +193,12 @@ export function useMovieSearch() {
    * address rather than needing the film placed into this hook's state, so
    * this returns the film instead of storing it.
    *
-   * TMDb's id is tried first because it names one film exactly. The title
-   * and year are the fallback for a film it has no IMDb id for, or when that
-   * lookup fails.
+   * TMDb's id is tried first because it names one film exactly. The title and
+   * year are a guess, used only when the server answers that TMDb has no IMDb
+   * id for the film, when the server has no such route (a frontend deployed
+   * ahead of it), or when the card has no TMDb id. Any other failure is shown
+   * as an error: a guess after a timeout or a rate limit can open a different
+   * film, and a review would be filed under it.
    */
   const resolveByTitle = useCallback(
     async (title, year, tmdbId) => {
@@ -198,8 +213,14 @@ export function useMovieSearch() {
               setError('');
               return data;
             }
-          } catch {
-            // Fall through to the title lookup below.
+            setError(notInDatabase(title));
+            return null;
+          } catch (err) {
+            if (err?.response?.data?.code === 'NOT_IN_OMDB') {
+              setError(notInDatabase(title));
+              return null;
+            }
+            if (!mayGuessByTitle(err)) throw err;
           }
         }
         const { data } = await api.get(`/movies/omdb/${encodeURIComponent(title)}`, {
@@ -209,7 +230,7 @@ export function useMovieSearch() {
           setError('');
           return data;
         }
-        setError(`Could not find "${title}" in the review database.`);
+        setError(notInDatabase(title));
         return null;
       } catch (err) {
         setError(readableError(err, `Could not open "${title}".`));

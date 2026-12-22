@@ -36,6 +36,15 @@ export default function HomePage() {
       <Hero search={search} signedIn={Boolean(user)} onSignIn={signIn} />
 
       <main className="app-main">
+        {/* Fixed to the viewport: the card that was pressed can be far below
+            the top of the page. */}
+        {search.error && (
+          <div className="home-notice" role="alert">
+            <p>{search.error}</p>
+            <button type="button" onClick={search.clearError}>Dismiss</button>
+          </div>
+        )}
+
         <Trending />
 
         <Catalogue

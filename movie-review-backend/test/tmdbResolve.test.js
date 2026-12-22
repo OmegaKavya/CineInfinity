@@ -60,7 +60,18 @@ test("a film TMDb has no IMDb id for is a 404 so the caller can fall back", asyn
   upstream = async () => ({ data: { imdb_id: null } });
   const res = await resolve(1002);
   assert.strictEqual(res.status, 404);
+  assert.strictEqual((await res.json()).code, "NO_IMDB_ID");
   assert.strictEqual(calls.some((c) => c.url === "/"), false, "OMDb was asked anyway");
+});
+
+test("a film OMDb lacks is told apart from one with no IMDb id", async () => {
+  upstream = async (url) =>
+    url === "/"
+      ? { data: { Response: "False", Error: "Error getting data." } }
+      : { data: { imdb_id: "tt1000005" } };
+  const res = await resolve(1005);
+  assert.strictEqual(res.status, 404);
+  assert.strictEqual((await res.json()).code, "NOT_IN_OMDB");
 });
 
 test("an id TMDb does not know is a 404, not an outage", async () => {

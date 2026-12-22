@@ -96,8 +96,12 @@ router.get("/omdb/search", validateMovieQuery, async (req, res) => {
 // A TMDb catalogue card knows TMDb's own id, and reviews are keyed by IMDb id.
 // Matching by title and year can still land on the wrong film when two share
 // both, so this follows TMDb's own link to the IMDb id and asks OMDb for
-// exactly that film. A film TMDb has no IMDb id for is a 404 here, and the
-// caller falls back to the title and year.
+// exactly that film.
+//
+// Both absences are a 404, told apart by `code`. NO_IMDB_ID means TMDb links
+// the film to no IMDb id, and only then may the caller guess by title and year.
+// NOT_IN_OMDB means the exact film is known and OMDb lacks it, so a title
+// lookup could only return a different one.
 router.get("/resolve/tmdb/:tmdbId", async (req, res) => {
   const { tmdbId } = req.params;
   if (!/^\d{1,9}$/.test(tmdbId)) {
@@ -121,7 +125,7 @@ router.get("/resolve/tmdb/:tmdbId", async (req, res) => {
       TTL.details
     );
     if (!/^tt\d{7,10}$/.test(ids?.imdb_id || "")) {
-      return res.status(404).json({ error: "No IMDb id for that film" });
+      return res.status(404).json({ error: "No IMDb id for that film", code: "NO_IMDB_ID" });
     }
 
     const response = await cache.wrap(
@@ -129,7 +133,9 @@ router.get("/resolve/tmdb/:tmdbId", async (req, res) => {
       () => askOmdb({ i: ids.imdb_id }),
       TTL.details
     );
-    if (response.data.Response === "False") return res.status(404).json({ error: "Movie not found" });
+    if (response.data.Response === "False") {
+      return res.status(404).json({ error: "Movie not found", code: "NOT_IN_OMDB" });
+    }
     return res.json(response.data);
   } catch (error) {
     return upstreamFailed(res, "TMDb id resolution", error);

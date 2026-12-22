@@ -203,7 +203,8 @@ never needed that variable.
 - The cache is in-memory, so a restart clears it. A shared cache would need
   another service to run, which is not worth it to protect one daily quota.
 - Catalogue cards resolve to an IMDb id, since reviews are keyed by it, by
-  following TMDb's own link to the film. Where TMDb has no IMDb id for a film
-  the card falls back to a title lookup through OMDb with the year passed to
-  disambiguate, and there two films sharing a title and a year would still
-  collide.
+  following TMDb's own link to the film. Only where TMDb links a film to no
+  IMDb id does the card fall back to a title lookup through OMDb with the year
+  passed to disambiguate, and there two films sharing a title and a year would
+  still collide. If OMDb lacks the exact film, or the lookup fails, the card
+  shows an error and opens nothing.
