@@ -167,7 +167,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         <p className="watch-order__note">
           {orders.incomplete.length} entr{orders.incomplete.length === 1 ? 'y sits' : 'ies sit'} at
           the edge of what was traced, so {orders.incomplete.length === 1 ? 'its' : 'their'} exact
-          placement is approximate.
+          position is approximate.
         </p>
       )}
 

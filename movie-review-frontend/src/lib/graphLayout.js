@@ -1,7 +1,7 @@
 /**
  * Lay the franchise graph out for drawing.
  *
- * Separate from the component and pure, because the placement rules are the
+ * Separate from the component and pure, because the positioning rules are the
  * part that can be wrong in a way that still renders: a node drawn on top of
  * another, or an edge pointing backwards, looks like a styling problem and
  * is not one.
