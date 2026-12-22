@@ -128,7 +128,7 @@ Both the Firebase credential and the Mongo connection previously called `process
 
 ## 6. Quality Assurance
 
-**358 automated tests**: 225 frontend (Vitest), 133 backend (`node:test`).
+**365 automated tests**: 232 frontend (Vitest), 133 backend (`node:test`).
 
 The backend suite includes the review API end to end, real HTTP against real handlers and real Mongoose on an in-memory MongoDB, with only Firebase stubbed. It requires no keys and nothing provisioned.
 
