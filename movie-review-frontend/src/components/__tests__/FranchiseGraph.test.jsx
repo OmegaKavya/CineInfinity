@@ -26,3 +26,19 @@ describe('FranchiseGraph', () => {
     expect(labels.sort()).toEqual(['Feb 2020', 'Nov 2020']);
   });
 });
+
+describe('FranchiseGraph titles', () => {
+  it('keeps the part that tells two entries of a series apart', () => {
+    const titles = ['Kizumonogatari Part 1: Tekketsu', 'Kizumonogatari Part 2: Nekketsu'];
+    const nodes = titles.map((title, column) => ({
+      id: column + 1, title, column, offset: 0, kind: 'main', startDate: { year: 2016 },
+    }));
+    const { container } = render(
+      <FranchiseGraph drawn={{ nodes, edges: [], columns: 2, rows: 1 }} />
+    );
+    const labels = [...container.querySelectorAll('.fgraph__node')].map((g) =>
+      [...g.querySelectorAll('.fgraph__node-title')].map((t) => t.textContent).join(' ')
+    );
+    expect(labels).toEqual(titles);
+  });
+});

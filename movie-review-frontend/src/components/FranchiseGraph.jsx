@@ -67,10 +67,14 @@ export default function FranchiseGraph({ drawn, onSelect }) {
              } : {})}>
             <title>{`${node.title}${node.startDate?.year ? ` (${releaseLabel(node.startDate)})` : ''}`}</title>
             <rect width={NODE_W} height={NODE_H} rx="8" />
-            <text className="fgraph__node-title" x="10" y="24">
-              {truncate(node.title, 22)}
-            </text>
-            <text className="fgraph__node-year" x="10" y="45">
+            {titleLines(node.title).map((line, i, lines) => (
+              <text key={i} className="fgraph__node-title" x="10"
+                    y={lines.length === 1 ? 24 : 19 + i * 16}>
+                {line}
+              </text>
+            ))}
+            <text className="fgraph__node-year" x="10"
+                  y={titleLines(node.title).length === 1 ? 45 : 52}>
               {releaseLabel(node.startDate)}
             </text>
           </g>
@@ -80,16 +84,27 @@ export default function FranchiseGraph({ drawn, onSelect }) {
   );
 }
 
-// `max` counts lowercase letters. Capitals are about a third wider, and many
-// titles are written in them, so a plain character count overflows the box.
-function truncate(text, max) {
-  const value = String(text || '');
-  let width = 0;
-  let keep = 0;
-  for (let i = 0; i < value.length; i += 1) {
-    width += /[A-Z0-9MWmw]/.test(value[i]) ? 1.35 : 1;
-    if (width > max) return `${value.slice(0, keep).trimEnd()}…`;
-    if (width <= max - 1) keep = i + 1;
+// Widths are counted in lowercase letters. Capitals are about a third wider,
+// and many titles are written in them, so a character count overflows the box.
+const LINE = 22;
+const widthOf = (text) =>
+  [...text].reduce((sum, c) => sum + (/[A-Z0-9MWmw]/.test(c) ? 1.35 : 1), 0);
+
+function truncate(text) {
+  if (widthOf(text) <= LINE) return text;
+  let kept = text;
+  while (widthOf(kept) > LINE - 1) kept = kept.slice(0, -1);
+  return `${kept.trimEnd()}…`;
+}
+
+// Two lines, broken between words: the entries of one series often differ only
+// at the end of the title.
+function titleLines(title) {
+  const words = String(title || '').split(' ');
+  let taken = 0;
+  while (taken < words.length && widthOf(words.slice(0, taken + 1).join(' ')) <= LINE) {
+    taken += 1;
   }
-  return value;
+  if (taken === words.length || taken === 0) return [truncate(words.join(' '))];
+  return [words.slice(0, taken).join(' '), truncate(words.slice(taken).join(' '))];
 }
