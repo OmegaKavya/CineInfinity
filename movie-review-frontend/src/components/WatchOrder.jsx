@@ -13,6 +13,10 @@ const VIEWS = [
   { id: 'graph', label: 'Graph', hint: 'Why the order is what it is: each arrow runs from an entry to one that needs it first. Select an entry to open its franchise.' },
 ];
 
+const ORDINAL_RULES = new Intl.PluralRules('en', { type: 'ordinal' });
+const SUFFIX = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const ordinal = (n) => `${n}${SUFFIX[ORDINAL_RULES.select(n)]}`;
+
 const KIND_LABEL = { main: null, side: 'side story', recap: 'recap', promo: 'promo' };
 
 /**
@@ -87,6 +91,11 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
   const differs =
     orders &&
     orders.release.map((e) => e.id).join() !== orders.story.map((e) => e.id).join();
+
+  // What sets the story order apart, said on the list itself. Left out when
+  // entries are missing, since positions in a partial franchise mislead.
+  const showReleasePlace = view === 'story' && differs && orders.failed.length === 0;
+  const releasePlace = new Map(orders?.release.map((entry, i) => [entry.id, i]));
 
   return (
     <section className="watch-order">
@@ -184,6 +193,13 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         </p>
       )}
 
+      {showReleasePlace && orders.release[0].id !== orders.story[0].id && (
+        <p className="watch-order__contrast">
+          Release order would start you on <strong>{orders.release[0].title}</strong>. The story
+          starts with <strong>{orders.story[0].title}</strong>.
+        </p>
+      )}
+
       {!loading && !error && view === 'graph' && drawing && (
         <FranchiseGraph drawn={drawing} onSelect={onSelect} />
       )}
@@ -201,6 +217,9 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
                   {entry.episodes ? ` · ${entry.episodes} ep` : ''}
                   {entry.startDate?.year ? ` · ${entry.startDate.year}` : ''}
                   {KIND_LABEL[entry.kind] ? ` · ${KIND_LABEL[entry.kind]}` : ''}
+                  {showReleasePlace && entry.startDate?.year && releasePlace.get(entry.id) !== index
+                    ? ` · released ${ordinal(releasePlace.get(entry.id) + 1)}`
+                    : ''}
                 </small>
               </span>
             </li>

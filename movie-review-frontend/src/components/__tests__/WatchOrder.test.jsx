@@ -94,4 +94,35 @@ describe('WatchOrder', () => {
     expect(screen.getByText('Second')).toBeInTheDocument();
     expect(fetchEntry).not.toHaveBeenCalled();
   });
+
+  const lateFranchise = {
+    1: { id: 1, title: 'Series', format: 'TV', startDate: { year: 2009 },
+         relations: [{ id: 2, relationType: 'PREQUEL', type: 'ANIME' }] },
+    2: { id: 2, title: 'Prequel', format: 'TV', startDate: { year: 2016 },
+         relations: [{ id: 1, relationType: 'SEQUEL', type: 'ANIME' }] },
+  };
+
+  it('says where release order would start instead, and when each entry came out', async () => {
+    fetchEntry.mockImplementation(async (id) => lateFranchise[id]);
+    open();
+
+    expect(await screen.findByText(/Release order would start you on/))
+      .toHaveTextContent('Release order would start you on Series. The story starts with Prequel.');
+    const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+    expect(rows[0]).toContain('released 2nd');
+    expect(rows[1]).toContain('released 1st');
+  });
+
+  it('adds no release notes when the two orders agree or part is missing', async () => {
+    for (const fetch of [loads, async (id) => (id === 2 ? null : lateFranchise[id])]) {
+      fetchEntry.mockImplementation(fetch);
+      const { unmount } = open();
+      await screen.findByRole('list');
+      await screen.findByRole('tab', { name: 'Graph' });
+      await vi.waitFor(() => expect(screen.queryByRole('list', { busy: true })).toBeNull());
+      expect(screen.queryByText(/released \d/)).toBeNull();
+      expect(screen.queryByText(/Release order would start/)).toBeNull();
+      unmount();
+    }
+  });
 });

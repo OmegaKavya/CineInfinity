@@ -912,6 +912,12 @@ button:hover {
 
 .watch-order__note { color: var(--ink-dim); font-size: 0.85rem; }
 .watch-order__note--warn { color: var(--warn); }
+.watch-order__contrast {
+  margin: 0 0 1rem;
+  padding-left: 0.85rem;
+  border-left: 2px solid var(--accent);
+  font-size: 0.95rem;
+}
 
 .watch-order__list { list-style: none; padding: 0; margin: 0; }
 
