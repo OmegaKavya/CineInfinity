@@ -26,7 +26,7 @@ flowchart LR
     FE -->|axios| API[Express API on Render]
 
     API --> CORS[Origin allowlist]
-    API --> RL[Rate limiter: 300/15min, 20/15min on auth]
+    API --> RL[Rate limiter: 300/15min, 20/15min on auth, 120/15min on AniList]
     API --> CACHE[TTL cache with single-flight]
 
     CACHE --> OMDB[OMDb: film details]
@@ -48,7 +48,7 @@ flowchart LR
 ## 2. Layered Software Architecture
 
 ### Presentation Layer (`movie-review-frontend/src/`)
-React 18 with Vite. Six routes, each a real address: a film is linkable, the back button works, and a resolved watch order can be sent to someone. Global state is two contexts (`AuthContext`, `WatchlistContext`); everything else is a hook (`useMovieSearch`, `useReviews`, `useCatalogue`, `useSignal`) or a prop. An `ErrorBoundary` wraps the shell so one failing panel cannot blank the page.
+React 19 with Vite. Six routes, each a real address: a film is linkable, the back button works, and a resolved watch order can be sent to someone. Global state is two contexts (`AuthContext`, `WatchlistContext`); everything else is a hook (`useMovieSearch`, `useReviews`, `useCatalogue`, `useSignal`) or a prop. An `ErrorBoundary` wraps the shell so one failing panel cannot blank the page.
 
 This layer was previously a single 452-line `App.js` holding routing, auth, search and review state together. Decomposing it surfaced six live defects, including a debounce that never debounced and stale search responses overwriting fresh ones.
 
@@ -84,11 +84,11 @@ AniList publishes typed relation edges between entries. `collectFranchise` walks
 - **story**, a topological sort over prequel and sequel edges
 - **essential**, story order with recaps, shorts and promotional entries classified out
 
-Three properties make this correct rather than approximately correct. Cycles are detected and broken rather than hung on. Entries whose prequels were never fetched are marked as boundaries so they are not mistaken for roots. Ties are broken by classification rank before date, so a side story lands beside the entry it belongs to.
+Three properties make this correct rather than approximately correct. Cycles are detected rather than looped on: entries caught in one are placed last in release order and reported, so the interface can flag their position as a guess. Entries whose prequels were never fetched are marked as boundaries so they are not mistaken for roots. Ties are broken by classification rank before date, so a side story lands beside the entry it belongs to.
 
 **Edge direction is normalised before use.** AniList states a `PREQUEL` edge from an entry *to* the thing preceding it, which is the reverse of "watch this first". Used as given, the graph renders newest-first with every arrow pointing backwards in time.
 
-The canonical test is Monogatari: *Kizumonogatari* is a prequel released seven years after the series it precedes. The resolver places it first.
+The canonical case is Monogatari: *Kizumonogatari* is a prequel released seven years after the series it precedes. Run against live AniList data from *Bakemonogatari*, the resolver places it first, ahead of *Nekomonogatari* and *Bakemonogatari*. The unit tests use a miniature of the same shape, with a prequel that aired three years after the entry it precedes.
 
 ---
 

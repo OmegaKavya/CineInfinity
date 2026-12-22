@@ -18,9 +18,10 @@ AniList publishes typed relation edges between entries, prequel, sequel, side
 story, alternative. The resolver walks that graph from a seed entry and
 topologically sorts the prequel and sequel edges, which form the spine.
 Everything off the spine, recaps and shorts and side stories, is classified
-and ranked so it lands somewhere sensible rather than purely by date. Cycles
-are detected rather than hung on, and entries whose prequels were never
-fetched are identified so they are not mistaken for roots.
+and ranked so it lands somewhere sensible rather than purely by date. Entries
+caught in a cycle are placed last and flagged rather than looped on, and
+entries whose prequels were never fetched are identified so they are not
+mistaken for roots.
 
 Verified against the case most tools get wrong: for Monogatari it returns
 Kizumonogatari, then Nekomonogatari, then Bakemonogatari, where release order
@@ -75,21 +76,28 @@ data.
 
 ```
 movie-review-frontend     React 19 + Vite
-  api/                    axios client, AniList GraphQL
+  api/                    axios client, AniList through the backend proxy
   components/             presentation, no data fetching
-  context/                auth and theme
-  hooks/                  search, reviews, catalogues, debounce
-  lib/                    the resolver and the recommender
+  context/                auth, theme and watchlist
+  hooks/                  search, reviews, catalogues, signal, watchlist, debounce
+  lib/                    the resolver, the recommender, sorting, graph layout
+  pages/                  one component per route
 
 movie-review-backend      Express + MongoDB
-  routes/                 films, reviews, auth
+  routes/                 films, reviews, watchlist, auth, AniList proxy
   middleware/             validation, the auth gate
-  lib/                    upstream cache, credential loader
+  models/                 reviews and watchlists
+  lib/                    upstream cache, signal maths, upstream error tags,
+                          AniList query documents, Mongo connect retry,
+                          credential loader
 ```
 
-Anime data comes straight from AniList in the browser: it needs no key and is
-the only source carrying the relation edges. Film data goes through the
-backend, which holds the OMDb and TMDb keys.
+Anime data goes through the backend too. AniList needs no key and is the only
+source carrying the relation edges, but it rate-limits per client IP, so the
+browser sends one of three named operations to `POST /api/anilist/graphql` and
+the server forwards it, caches the answer for an hour and limits each caller
+to 120 requests per 15 minutes. Film data goes through the backend as well,
+which holds the OMDb and TMDb keys.
 
 Browsing is open. Authentication guards only what it must, which is writing a
 review.
