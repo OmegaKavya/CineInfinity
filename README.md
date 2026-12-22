@@ -123,8 +123,8 @@ everyone for an hour.
 ## Tests
 
 ```bash
-cd movie-review-frontend && npm test    # 170
-cd movie-review-backend  && npm test    # 125
+cd movie-review-frontend && npm test    # 178
+cd movie-review-backend  && npm test    # 126
 ```
 
 The backend suite includes the review API end to end, real HTTP against real
