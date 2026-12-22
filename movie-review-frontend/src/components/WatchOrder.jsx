@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchEntry } from '../api/anilist';
 import { readableError, visitorError } from '../api/client';
 import { collectFranchise, unreleased, watchOrders } from '../lib/franchiseGraph';
-import { drawableFranchise, releasedLater } from '../lib/graphLayout';
+import { drawableFranchise, notOut, releasedLater } from '../lib/graphLayout';
 import FranchiseGraph from './FranchiseGraph';
 import SimilarAnime from './SimilarAnime';
 
@@ -234,7 +234,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         <p className="watch-order__contrast">
           Of these, release order would start you on <strong>{orders.release[0].title}</strong> and
           story order on <strong>{orders.story[0].title}</strong>
-          {unreleased(orders.story[0]) ? ', which is not out yet' : ''}.
+          {{ cancelled: ', which was cancelled', 'not yet released': ', which is not out yet' }[notOut(orders.story[0])]}.
         </p>
       )}
 
@@ -254,7 +254,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
                   {entry.format}
                   {entry.episodes ? ` · ${entry.episodes} ep` : ''}
                   {entry.startDate?.year ? ` · ${entry.startDate.year}` : ''}
-                  {unreleased(entry) ? ' · not yet released' : ''}
+                  {notOut(entry) ? ` · ${notOut(entry)}` : ''}
                   {KIND_LABEL[entry.kind] ? ` · ${KIND_LABEL[entry.kind]}` : ''}
                   {showReleasePlace && releasePlace.has(entry.id) && releasePlace.get(entry.id) !== index
                     ? ` · released ${ordinal(releasePlace.get(entry.id) + 1)} of the ${orders.release.length} listed here`

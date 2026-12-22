@@ -142,10 +142,11 @@ function releasedAfter(a, b) {
 
 /**
  * Whether entry a is known to come out after entry b. Anything released comes
- * before anything that is not, whatever their dates say.
+ * before anything that is not, whatever their dates say. Otherwise the dates
+ * decide, which for two announced entries are the planned ones.
  */
 export function releasedLater(a, b) {
-  if (unreleased(a) || unreleased(b)) return unreleased(a) && !unreleased(b);
+  if (unreleased(a) !== unreleased(b)) return unreleased(a);
   return releasedAfter(a.startDate, b.startDate);
 }
 
@@ -160,6 +161,22 @@ export function releaseLabel(startDate) {
   if (!startDate?.year) return 'year unknown';
   const month = MONTHS[startDate.month - 1];
   return month ? `${month} ${startDate.year}` : String(startDate.year);
+}
+
+/** Why an entry is not out, or an empty string when it is. */
+export function notOut(entry) {
+  if (!unreleased(entry)) return '';
+  return entry.status === 'CANCELLED' ? 'cancelled' : 'not yet released';
+}
+
+/**
+ * The line under a node's title. An entry that is not out says so, because an
+ * arrow can be marked backwards on that alone.
+ */
+export function entryLabel(entry) {
+  const missing = notOut(entry);
+  if (!missing) return releaseLabel(entry.startDate);
+  return entry.startDate?.year ? `due ${releaseLabel(entry.startDate)}` : missing;
 }
 
 /**

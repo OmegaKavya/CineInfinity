@@ -178,6 +178,16 @@ describe('storyOrder', () => {
 });
 
 describe('watchOrders', () => {
+  it('lists announced entries last, by the dates they carry rather than by id', () => {
+    const entry = (id, status, year) => [id, { id, title: `T${id}`, format: 'TV', status, startDate: { year }, relations: [] }];
+    const entries = new Map([
+      entry(1, 'NOT_YET_RELEASED', null), entry(2, 'NOT_YET_RELEASED', 2028),
+      entry(3, 'NOT_YET_RELEASED', 2027), entry(4, 'FINISHED', null), entry(5, 'FINISHED', 2030),
+    ]);
+    const { release } = watchOrders({ entries, edges: [], failed: [], cut: [] }, 5);
+    expect(release.map((e) => e.id)).toEqual([5, 4, 3, 2, 1]);
+  });
+
   it('gives release order that differs from story order', async () => {
     const graph = await collectFranchise(1, fetchEntry);
     const { release, story } = watchOrders(graph, 1);

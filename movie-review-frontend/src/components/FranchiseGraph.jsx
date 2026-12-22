@@ -1,4 +1,4 @@
-import { releaseLabel } from '../lib/graphLayout';
+import { entryLabel } from '../lib/graphLayout';
 import './FranchiseGraph.css';
 
 // Drawing units, in pixels. The diagram scrolls sideways rather than scaling,
@@ -65,7 +65,7 @@ export default function FranchiseGraph({ drawn, onSelect }) {
                onClick: () => onSelect(node),
                onKeyDown: (e) => { if (e.key === 'Enter') onSelect(node); },
              } : {})}>
-            <title>{`${node.title}${node.startDate?.year ? ` (${releaseLabel(node.startDate)})` : ''}`}</title>
+            <title>{`${node.title} (${entryLabel(node)})`}</title>
             <rect width={NODE_W} height={NODE_H} rx="8" />
             {titleLines(node.title).map((line, i, lines) => (
               <text key={i} className="fgraph__node-title" x="10"
@@ -75,7 +75,7 @@ export default function FranchiseGraph({ drawn, onSelect }) {
             ))}
             <text className="fgraph__node-year" x="10"
                   y={titleLines(node.title).length === 1 ? 45 : 52}>
-              {releaseLabel(node.startDate)}
+              {entryLabel(node)}
             </text>
           </g>
         ))}

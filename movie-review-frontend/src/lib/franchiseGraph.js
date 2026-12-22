@@ -151,18 +151,31 @@ export async function collectFranchise(seedId, fetchEntry, options = {}) {
   };
 }
 
-/** Announced but not out, so it falls after everything that is. */
-export const unreleased = (entry) => entry.status === 'NOT_YET_RELEASED';
+/**
+ * Whether an entry never came out: announced, or cancelled before it started.
+ * AniList also marks a series cancelled partway as CANCELLED, and that one has
+ * a start date.
+ */
+export const unreleased = (entry) =>
+  entry.status === 'NOT_YET_RELEASED' ||
+  (entry.status === 'CANCELLED' && !entry.startDate?.year);
+
+/** Release year/month as a sortable number. Unknown dates sort last. */
+function dateKey({ year, month } = {}) {
+  return year ? year * 100 + (month || 0) : Number.MAX_SAFE_INTEGER;
+}
 
 /**
- * Release year/month as a sortable number. Unknown dates sort last, and
- * unreleased entries after those.
+ * Release order: everything that came out, then everything that has not, each
+ * by date. The id settles the rest, so the order does not depend on where the
+ * traversal started.
  */
-function releaseKey(entry) {
-  if (unreleased(entry)) return Infinity;
-  const { year, month } = entry.startDate || {};
-  if (!year) return Number.MAX_SAFE_INTEGER;
-  return year * 100 + (month || 0);
+function compareRelease(a, b) {
+  return (
+    unreleased(a) - unreleased(b) ||
+    dateKey(a.startDate || {}) - dateKey(b.startDate || {}) ||
+    a.id - b.id
+  );
 }
 
 /**
@@ -243,7 +256,7 @@ export function storyOrder({ entries, edges }, options = {}) {
     if (boundary !== 0) return boundary;
     // The id settles a shared date, so the order does not depend on which
     // entry the traversal started from.
-    return releaseKey(entries.get(a)) - releaseKey(entries.get(b)) || a - b;
+    return compareRelease(entries.get(a), entries.get(b));
   };
 
   const queue = ids.filter((id) => indegree.get(id) === 0).sort(byRank);
@@ -297,7 +310,7 @@ export function watchOrders(graph, seedId) {
 
   return {
     release: [...entries.keys()]
-      .sort((a, b) => releaseKey(entries.get(a)) - releaseKey(entries.get(b)) || a - b)
+      .sort((a, b) => compareRelease(entries.get(a), entries.get(b)))
       .map(decorate),
     story,
     essential: story.filter((e) => e.kind === 'main'),

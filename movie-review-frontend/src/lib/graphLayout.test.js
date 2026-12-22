@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { depths, layout, dependencyEdge, drawableFranchise, releaseLabel } from './graphLayout';
+import { depths, layout, dependencyEdge, drawableFranchise, releaseLabel, entryLabel, releasedLater } from './graphLayout';
 
 describe('depth', () => {
   it('places a root at zero and each dependant after it', () => {
@@ -141,6 +141,33 @@ describe('drawableFranchise', () => {
     expect(marked([{ id: 1, startDate: { year: 2020, month: 2 } }, { id: 2, startDate: { year: 2020, month: 11 } }])).toBe(false);
     // Within one year an unknown month cannot be ordered, so it is not marked.
     expect(marked([{ id: 1, startDate: { year: 2020, month: 11 } }, { id: 2, startDate: { year: 2020, month: null } }])).toBe(false);
+  });
+});
+
+describe('entries that are not out', () => {
+  const due = (id, year, status = 'NOT_YET_RELEASED') => ({ id, title: `T${id}`, status, startDate: { year } });
+
+  it('compares two announced entries by the dates they carry', () => {
+    expect(releasedLater(due(1, 2028), due(2, 2027))).toBe(true);
+    expect(releasedLater(due(2, 2027), due(1, 2028))).toBe(false);
+    expect(releasedLater(due(1, null), due(2, 2027))).toBe(false);
+  });
+
+  it('puts an undated cancelled entry after what came out, but trusts a dated one', () => {
+    const out = { id: 3, title: 'T3', status: 'FINISHED', startDate: { year: 2015 } };
+    expect(releasedLater(due(1, null, 'CANCELLED'), out)).toBe(true);
+    expect(releasedLater(due(1, 2010, 'CANCELLED'), out)).toBe(false);
+  });
+
+  it('says so on the node, which is what explains a marked arrow', () => {
+    const cases = [
+      [due(1, 2027), 'due 2027'],
+      [due(1, null), 'not yet released'],
+      [due(1, null, 'CANCELLED'), 'cancelled'],
+      [due(1, 2010, 'CANCELLED'), '2010'],
+      [due(1, 2010, null), '2010'],
+    ];
+    for (const [entry, label] of cases) expect(entryLabel(entry)).toBe(label);
   });
 });
 
