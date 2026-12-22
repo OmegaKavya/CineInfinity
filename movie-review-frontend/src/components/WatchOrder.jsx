@@ -100,8 +100,11 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     orders.release.map((e) => e.id).join() !== orders.story.map((e) => e.id).join();
 
   // What sets the story order apart, said on the list itself. Left out when
-  // entries are missing, since positions in a partial franchise mislead.
-  const showReleasePlace = view === 'story' && differs && orders.failed.length === 0;
+  // entries are missing or guessed at, since positions then mislead.
+  const complete =
+    orders &&
+    !orders.failed.length && !orders.incomplete.length && !orders.cycles.length;
+  const showReleasePlace = view === 'story' && differs && complete;
   const releasePlace = new Map(orders?.release.map((entry, i) => [entry.id, i]));
 
   return (

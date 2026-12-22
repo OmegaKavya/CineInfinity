@@ -134,4 +134,46 @@ describe('WatchOrder', () => {
     unmount();
     expect(document.title).toBe('CineInfinity');
   });
+
+  const entry = (id, title, startDate, relations = []) => ({
+    id, title, format: 'TV', startDate,
+    relations: relations.map(([relationType, to]) => ({ id: to, relationType, type: 'ANIME' })),
+  });
+  const show = async (franchise, seed = 1) => {
+    fetchEntry.mockImplementation(async (id) => franchise[id]);
+    const view = render(<WatchOrder anime={{ id: seed, title: 'Seed' }} onClose={() => {}} />);
+    await vi.waitFor(() => expect(screen.queryByRole('list', { busy: true })).toBeNull());
+    await screen.findByRole('list');
+    return view;
+  };
+  const releaseNotes = () => ({
+    contrast: screen.queryByText(/Release order would start/)?.textContent ?? null,
+    ordinals: screen.getAllByRole('listitem')
+      .filter((row) => /released \d/.test(row.textContent))
+      .map((row) => row.querySelector('strong').textContent),
+  });
+
+  it('claims no release places when the depth cap left a prequel out', async () => {
+    // A chain of six, each entry a later prequel of the one before it.
+    const chain = Object.fromEntries([1, 2, 3, 4, 5, 6].map((id) => [id, entry(
+      id, `Part ${id}`, { year: 2000 + id, month: 1 },
+      id < 6 ? [['PREQUEL', id + 1]] : []
+    )]));
+    await show(chain);
+
+    expect(screen.getByText(/edge of what was traced/)).toBeInTheDocument();
+    expect(releaseNotes()).toEqual({ contrast: null, ordinals: [] });
+  });
+
+  it('claims no release places when the relations contradict each other', async () => {
+    await show({
+      1: entry(1, 'Series', { year: 2009, month: 1 }, [['PREQUEL', 2], ['SIDE_STORY', 3]]),
+      2: entry(2, 'Prequel', { year: 2016, month: 1 }, [['SEQUEL', 1]]),
+      3: entry(3, 'Left', { year: 2017, month: 1 }, [['PREQUEL', 4]]),
+      4: entry(4, 'Right', { year: 2018, month: 1 }, [['PREQUEL', 3]]),
+    });
+
+    expect(screen.getByText(/contradicts itself/)).toBeInTheDocument();
+    expect(releaseNotes()).toEqual({ contrast: null, ordinals: [] });
+  });
 });
