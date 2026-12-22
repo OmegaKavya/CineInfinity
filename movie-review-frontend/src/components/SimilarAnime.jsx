@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { popularAnime } from '../api/anilist';
 import { similarTo } from '../lib/similarity';
+import PosterImage from './PosterImage';
 
 /**
  * "If you liked this" for the series in the watch-order panel.
@@ -61,11 +62,11 @@ export default function SimilarAnime({ seed, excludeIds = [], onSelect }) {
           {results.map(({ entry, shared }) => (
             <li key={entry.id}>
               <button type="button" onClick={() => onSelect?.(entry)}>
-                {entry.cover ? (
-                  <img src={entry.cover} alt="" loading="lazy" />
-                ) : (
-                  <span className="similar__cover-missing" aria-hidden="true" />
-                )}
+                <PosterImage
+                  src={entry.cover}
+                  loading="lazy"
+                  fallback={<span className="similar__cover-missing" aria-hidden="true" />}
+                />
                 <span className="similar__body">
                   <span className="similar__title">{entry.title}</span>
                   <span className="similar__why">

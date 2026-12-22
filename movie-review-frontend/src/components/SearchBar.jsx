@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import PosterImage from './PosterImage';
 
 /**
  * Search input with an autocomplete list.
@@ -82,16 +83,14 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
               className={`suggestion-item ${index === activeIndex ? 'active' : ''}`}
               onMouseDown={() => selectSuggestion(suggestion.imdbID)}
             >
-              {suggestion.poster ? (
-                <img
-                  className="suggestion-poster"
-                  src={suggestion.poster}
-                  alt=""
-                  loading="lazy"
-                />
-              ) : (
-                <span className="suggestion-poster suggestion-poster--missing" aria-hidden="true" />
-              )}
+              <PosterImage
+                src={suggestion.poster}
+                className="suggestion-poster"
+                loading="lazy"
+                fallback={
+                  <span className="suggestion-poster suggestion-poster--missing" aria-hidden="true" />
+                }
+              />
               <span className="suggestion-text">
                 <span className="suggestion-title">{suggestion.title}</span>
                 <span className="suggestion-meta">

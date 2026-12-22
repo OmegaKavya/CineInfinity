@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Signal from '../components/Signal';
+import PosterImage from '../components/PosterImage';
 import { useAuth } from '../context/AuthContext';
 import { useWatchlistContext } from '../context/WatchlistContext';
 import { api, authHeaders, readableError } from '../api/client';
@@ -72,11 +73,11 @@ export default function YouPage() {
           {watchlist.map((item) => (
             <li key={item.movieId}>
               <Link to={`/film/${item.movieId}`} className="you-grid__item">
-                {item.poster ? (
-                  <img src={item.poster} alt="" loading="lazy" />
-                ) : (
-                  <span className="you-grid__blank" aria-hidden="true">🎬</span>
-                )}
+                <PosterImage
+                  src={item.poster}
+                  loading="lazy"
+                  fallback={<span className="you-grid__blank" aria-hidden="true">🎬</span>}
+                />
                 <span className="you-grid__title">{item.title}</span>
                 {item.year && <span className="you-grid__year">{item.year}</span>}
               </Link>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, readableError } from '../api/client';
+import PosterImage from './PosterImage';
 
 /**
  * What this site's own readers are reviewing.
@@ -46,11 +47,11 @@ export default function Trending() {
         {state.items.map((film) => (
           <li key={film.movieId}>
             <Link to={`/film/${film.movieId}`} className="trending__item">
-              {film.poster ? (
-                <img src={film.poster} alt="" loading="lazy" />
-              ) : (
-                <span className="trending__blank" aria-hidden="true">🎬</span>
-              )}
+              <PosterImage
+                src={film.poster}
+                loading="lazy"
+                fallback={<span className="trending__blank" aria-hidden="true">🎬</span>}
+              />
               <span className="trending__title">{film.title || film.movieId}</span>
               <span className="trending__meta">
                 <b>{film.average?.toFixed(1)}</b>

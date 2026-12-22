@@ -4,6 +4,7 @@ import { readableError, visitorError } from '../api/client';
 import { collectFranchise, unreleased, watchOrders } from '../lib/franchiseGraph';
 import { drawableFranchise, notOut, releasedLater } from '../lib/graphLayout';
 import FranchiseGraph from './FranchiseGraph';
+import PosterImage from './PosterImage';
 import SimilarAnime from './SimilarAnime';
 
 const VIEWS = [
@@ -247,7 +248,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
           {list.map((entry, index) => (
             <li key={entry.id} className={`watch-order__item watch-order__item--${entry.kind}`}>
               <span className="watch-order__index">{index + 1}</span>
-              {entry.cover && <img src={entry.cover} alt="" loading="lazy" className="watch-order__cover" />}
+              <PosterImage src={entry.cover} loading="lazy" className="watch-order__cover" />
               <span className="watch-order__body">
                 <strong>{entry.title}</strong>
                 <small>

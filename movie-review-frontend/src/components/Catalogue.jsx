@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { arrange, decadesIn, SORTS } from '../lib/sortFilms';
+import PosterImage from './PosterImage';
 
 /**
  * A horizontally scrollable row of posters.
@@ -160,18 +161,16 @@ export default function Catalogue({
           {shown.map((item) => (
             <li key={item.id} className="poster">
               <button type="button" className="poster__button" onClick={() => onSelect?.(item)}>
-                {item.poster || item.cover ? (
-                  <img
-                    src={item.poster || item.cover}
-                    alt=""
-                    loading="lazy"
-                    className="poster__image"
-                  />
-                ) : (
-                  <div className="poster__image poster__image--missing" aria-hidden="true">
-                    🎬
-                  </div>
-                )}
+                <PosterImage
+                  src={item.poster || item.cover}
+                  loading="lazy"
+                  className="poster__image"
+                  fallback={
+                    <div className="poster__image poster__image--missing" aria-hidden="true">
+                      🎬
+                    </div>
+                  }
+                />
                 <span className="poster__title">{item.title}</span>
                 <span className="poster__meta">
                   {/* Year and score were concatenated into one text node with

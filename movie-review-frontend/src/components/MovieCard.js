@@ -1,4 +1,5 @@
 import "./MovieCard.css";
+import PosterImage from "./PosterImage";
 
 /**
  * One film: poster on the left, everything known about it on the right.
@@ -40,17 +41,16 @@ function MovieCard({ movie }) {
   return (
     <article className="film">
       <div className="film__poster-wrap">
-        {has(movie.Poster) ? (
-          <img
-            src={movie.Poster}
-            alt={`Poster for ${movie.Title}`}
-            className="film__poster"
-          />
-        ) : (
-          <div className="film__poster film__poster--missing" aria-hidden="true">
-            🎬
-          </div>
-        )}
+        <PosterImage
+          src={has(movie.Poster) ? movie.Poster : null}
+          alt={`Poster for ${movie.Title}`}
+          className="film__poster"
+          fallback={
+            <div className="film__poster film__poster--missing" aria-hidden="true">
+              🎬
+            </div>
+          }
+        />
       </div>
 
       <div className="film__body">
