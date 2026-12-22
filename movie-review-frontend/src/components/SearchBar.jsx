@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 /**
  * Search input with an autocomplete list.
  *
@@ -23,9 +25,15 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
     setShowSuggestions,
   } = search;
 
+  // Each bar tracks its own focus: a result or failure that arrives after the
+  // visitor has left the field must not open a box with nothing to close it.
+  const [focused, setFocused] = useState(false);
+  const closing = useRef(null);
+  useEffect(() => () => clearTimeout(closing.current), []);
+
   const listId = `${id}-suggestions`;
-  const open = showSuggestions && suggestions.length > 0;
-  const failed = showSuggestions && !suggestions.length && Boolean(suggestionsError);
+  const open = focused && showSuggestions && suggestions.length > 0;
+  const failed = focused && showSuggestions && !suggestions.length && Boolean(suggestionsError);
 
   return (
     <div className="search-bar-container">
@@ -42,10 +50,19 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => setShowSuggestions(suggestions.length > 0 || Boolean(suggestionsError))}
+        onFocus={() => {
+          clearTimeout(closing.current);
+          setFocused(true);
+          setShowSuggestions(suggestions.length > 0 || Boolean(suggestionsError));
+        }}
         // Deliberately on a timeout: a click on a suggestion would otherwise
         // be cancelled by the blur that closes the list before it lands.
-        onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+        onBlur={() => {
+          closing.current = setTimeout(() => {
+            setFocused(false);
+            setShowSuggestions(false);
+          }, 150);
+        }}
       />
 
       {failed && (

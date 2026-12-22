@@ -97,9 +97,18 @@ export function useMovieSearch() {
 
   const [debouncedFetch, cancelFetch] = useDebounce(fetchSuggestions, 300);
 
+  // Clearing the debounce timer does not reach a request already sent, so its
+  // number is retired too: a late result or failure must not reopen the list
+  // after the visitor has moved on.
+  const dropSuggestions = useCallback(() => {
+    cancelFetch();
+    requestId.current += 1;
+    setShowSuggestions(false);
+  }, [cancelFetch]);
+
   const openMovie = useCallback(
     async (imdbID) => {
-      cancelFetch();
+      dropSuggestions();
       setSearching(true);
       try {
         const { data } = await api.get('/movies/omdb/details', {
@@ -118,7 +127,7 @@ export function useMovieSearch() {
         setActiveIndex(-1);
       }
     },
-    [cancelFetch]
+    [dropSuggestions]
   );
 
   const searchByTitle = useCallback(async () => {
@@ -127,7 +136,7 @@ export function useMovieSearch() {
       setError('Type a film title first.');
       return;
     }
-    cancelFetch();
+    dropSuggestions();
     setSearching(true);
     try {
       const { data } = await api.get(`/movies/omdb/${encodeURIComponent(trimmed)}`);
@@ -147,7 +156,7 @@ export function useMovieSearch() {
       setShowSuggestions(false);
       setActiveIndex(-1);
     }
-  }, [query, cancelFetch]);
+  }, [query, dropSuggestions]);
 
   /**
    * Open a film given its title, and its year where the catalogue knows it.
@@ -164,7 +173,7 @@ export function useMovieSearch() {
   const openMovieByTitle = useCallback(
     async (title, year) => {
       if (!title) return;
-      cancelFetch();
+      dropSuggestions();
       setSearching(true);
       try {
         const { data } = await api.get(`/movies/omdb/${encodeURIComponent(title)}`, {
@@ -182,7 +191,7 @@ export function useMovieSearch() {
         setSearching(false);
       }
     },
-    [cancelFetch]
+    [dropSuggestions]
   );
 
   /**
@@ -203,7 +212,7 @@ export function useMovieSearch() {
   const resolveByTitle = useCallback(
     async (title, year, tmdbId) => {
       if (!title) return null;
-      cancelFetch();
+      dropSuggestions();
       setSearching(true);
       try {
         if (tmdbId) {
@@ -239,7 +248,7 @@ export function useMovieSearch() {
         setSearching(false);
       }
     },
-    [cancelFetch]
+    [dropSuggestions]
   );
 
   const onQueryChange = useCallback(
