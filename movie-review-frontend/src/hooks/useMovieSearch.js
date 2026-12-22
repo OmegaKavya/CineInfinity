@@ -153,6 +153,8 @@ export function useMovieSearch() {
     } finally {
       setSearching(false);
       setQuery('');
+      setSuggestions([]);
+      setSuggestionsError('');
       setShowSuggestions(false);
       setActiveIndex(-1);
     }

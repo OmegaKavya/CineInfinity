@@ -109,6 +109,20 @@ describe('SearchBar with a slow request', () => {
     }
   });
 
+  it('forgets an old error once a title search has run', async () => {
+    const { box, failIt } = await typeAndHold();
+    await failIt();
+    expect(screen.getByRole('status')).toBeInTheDocument();
+
+    api.get.mockResolvedValue({ data: { Title: 'Dune' } });
+    await act(async () => { await search.searchByTitle(); });
+    fireEvent.blur(box);
+    await wait(200);
+    fireEvent.focus(box);
+
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('still opens a suggestion that is clicked as the field loses focus', async () => {
     api.get.mockResolvedValue({ data: { Search: [{ imdbID: 'tt0000001', Title: 'Dune', Year: '2021' }] } });
     render(<Harness />);
