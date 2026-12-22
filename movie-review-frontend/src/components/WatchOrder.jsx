@@ -233,7 +233,8 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
       {contrast && (
         <p className="watch-order__contrast">
           Of these, release order would start you on <strong>{orders.release[0].title}</strong> and
-          story order on <strong>{orders.story[0].title}</strong>.
+          story order on <strong>{orders.story[0].title}</strong>
+          {unreleased(orders.story[0]) ? ', which is not out yet' : ''}.
         </p>
       )}
 

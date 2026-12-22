@@ -265,6 +265,15 @@ describe('WatchOrder', () => {
     }
   });
 
+  it('says so when story order starts on something not out yet', async () => {
+    await show({
+      1: entry(1, 'Series', { year: 2009, month: 7 }, [['PREQUEL', 2]]),
+      2: { ...entry(2, 'Film', { year: 2030 }, [['SEQUEL', 1]]), status: 'NOT_YET_RELEASED' },
+    });
+
+    expect(releaseNotes().contrast).toMatch(/story order on Film, which is not out yet\./);
+  });
+
   it('still claims nothing when an entry that is out has no date', async () => {
     await show(announced({ year: null }, 'FINISHED'));
 
