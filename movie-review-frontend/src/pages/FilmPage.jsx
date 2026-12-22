@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useLocation, useParams, Link } from 'react-router-dom';
 import MovieCard from '../components/MovieCard';
 import ReviewSection from '../components/ReviewSection';
 import WatchlistButton from '../components/WatchlistButton';
@@ -16,13 +16,15 @@ import { useMovieSearch } from '../hooks/useMovieSearch';
 export default function FilmPage() {
   const { imdbID } = useParams();
   const search = useMovieSearch();
+  // Changes on every navigation, so choosing this film again reloads it.
+  const { key: visit } = useLocation();
 
   useEffect(() => {
     if (imdbID) search.openMovie(imdbID);
-    // Only the id should retrigger this. Including the hook object would
+    // Only the id and a repeated visit should retrigger this. Including the hook object would
     // refetch on every render, since it is rebuilt each time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imdbID]);
+  }, [imdbID, visit]);
 
   useEffect(() => {
     document.title = search.movie?.Title
@@ -33,10 +35,15 @@ export default function FilmPage() {
     };
   }, [search.movie]);
 
-  if (search.error) {
+  // A film already on screen stays there if reloading it fails, with whatever
+  // the visitor was writing about it.
+  if (search.error && !search.movie) {
     return (
       <div className="page-state">
         <p className="error-text" role="alert">{search.error}</p>
+        <button type="button" className="page-state__retry" onClick={() => search.openMovie(imdbID)}>
+          Try again
+        </button>
         <Link to="/" className="page-state__back">Back to browsing</Link>
       </div>
     );
