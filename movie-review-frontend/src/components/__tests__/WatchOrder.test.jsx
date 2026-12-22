@@ -80,4 +80,18 @@ describe('WatchOrder', () => {
     expect(container.querySelectorAll('.fgraph__edge')).toHaveLength(1);
     expect(container.querySelectorAll('.fgraph__edge.is-backwards')).toHaveLength(1);
   });
+
+  it('keeps the order on screen when the page around it renders again', async () => {
+    fetchEntry.mockImplementation(loads);
+    const panel = () => <WatchOrder anime={{ id: 1, title: '' }} onClose={() => {}} />;
+    const { rerender } = render(panel());
+    await screen.findByText('Second');
+    fetchEntry.mockClear();
+
+    // The route hands over a new object each time the app renders.
+    rerender(panel());
+
+    expect(screen.getByText('Second')).toBeInTheDocument();
+    expect(fetchEntry).not.toHaveBeenCalled();
+  });
 });

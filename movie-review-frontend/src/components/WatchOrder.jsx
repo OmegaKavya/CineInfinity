@@ -32,9 +32,12 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // The route builds a new `anime` object on every render of the app, so the
+  // franchise is keyed on the id: typing in the navbar must not retrace it.
+  const animeId = anime?.id;
 
   useEffect(() => {
-    if (!anime) return undefined;
+    if (animeId === undefined) return undefined;
 
     let current = true;
     setLoading(true);
@@ -42,7 +45,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     setOrders(null);
     setDrawing(null);
 
-    collectFranchise(anime.id, fetchEntry)
+    collectFranchise(animeId, fetchEntry)
       .then((graph) => {
         if (!current) return;
         // Nothing came back, not even the entry asked for: that is a failed
@@ -51,7 +54,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         if (!graph.entries.size) {
           throw visitorError('Could not load this franchise from AniList right now. The server may be starting up; try again in a minute.');
         }
-        const resolved = watchOrders(graph, anime.id);
+        const resolved = watchOrders(graph, animeId);
         setOrders(resolved);
         setDrawing(drawableFranchise(graph, resolved).drawn);
       })
@@ -65,7 +68,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     return () => {
       current = false;
     };
-  }, [anime, attempt]);
+  }, [animeId, attempt]);
 
   if (!anime) return null;
 
