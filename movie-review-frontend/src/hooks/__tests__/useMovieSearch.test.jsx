@@ -27,8 +27,9 @@ const hit = (id, title, year) => ({
 /** A promise this test controls the timing of. */
 function deferred() {
   let resolve;
-  const promise = new Promise((r) => { resolve = r; });
-  return { promise, resolve };
+  let reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
 }
 
 beforeEach(() => {
@@ -122,6 +123,68 @@ describe('suggestions', () => {
     });
 
     expect(result.current.suggestions.map((s) => s.title)).toEqual(['Batman']);
+  });
+});
+
+describe('suggestion failures', () => {
+  const failure = (status, error) => Object.assign(new Error('request failed'), {
+    response: { status, data: { error } },
+  });
+
+  async function type(result, text) {
+    act(() => result.current.onQueryChange(text));
+    await act(async () => { vi.advanceTimersByTime(350); });
+  }
+
+  it('shows why the list is empty when the request fails', async () => {
+    api.get.mockRejectedValue(failure(502, 'Upstream down'));
+    const { result } = renderHook(() => useMovieSearch());
+
+    await type(result, 'dune');
+
+    await waitFor(() => expect(result.current.suggestionsError).toBe('Upstream down'));
+    expect(result.current.suggestions).toEqual([]);
+    expect(result.current.showSuggestions).toBe(true);
+  });
+
+  it('treats a 404 as a query that matched nothing, not as a failure', async () => {
+    api.get.mockRejectedValue(failure(404, 'No movies found'));
+    const { result } = renderHook(() => useMovieSearch());
+
+    await type(result, 'zzzzqq');
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+    expect(result.current.suggestionsError).toBe('');
+    expect(result.current.showSuggestions).toBe(false);
+  });
+
+  it('drops the message once a later query succeeds', async () => {
+    api.get.mockRejectedValueOnce(failure(502, 'Upstream down'));
+    const { result } = renderHook(() => useMovieSearch());
+    await type(result, 'dun');
+    await waitFor(() => expect(result.current.suggestionsError).not.toBe(''));
+
+    api.get.mockResolvedValueOnce({ data: { Search: [hit('tt1', 'Dune', '2021')] } });
+    await type(result, 'dune');
+
+    await waitFor(() => expect(result.current.suggestions).toHaveLength(1));
+    expect(result.current.suggestionsError).toBe('');
+  });
+
+  it('does not let a failure from an overtaken query replace a newer list', async () => {
+    const slow = deferred();
+    api.get
+      .mockImplementationOnce(() => slow.promise)
+      .mockResolvedValueOnce({ data: { Search: [hit('tt2', 'Batman', '1989')] } });
+    const { result } = renderHook(() => useMovieSearch());
+
+    await type(result, 'bat');
+    await type(result, 'batman');
+    await waitFor(() => expect(result.current.suggestions).toHaveLength(1));
+
+    await act(async () => { slow.reject(failure(502, 'Upstream down')); });
+    expect(result.current.suggestionsError).toBe('');
+    expect(result.current.suggestions).toHaveLength(1);
   });
 });
 

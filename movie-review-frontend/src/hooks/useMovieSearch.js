@@ -28,6 +28,9 @@ export function useMovieSearch() {
   const [movie, setMovie] = useState(null);
   const [error, setError] = useState('');
   const [searching, setSearching] = useState(false);
+  // Why the autocomplete list is empty when the request itself failed, as
+  // opposed to a query that simply matched nothing.
+  const [suggestionsError, setSuggestionsError] = useState('');
 
   // Monotonic request counter: only the most recent response may apply.
   const requestId = useRef(0);
@@ -35,7 +38,9 @@ export function useMovieSearch() {
   const fetchSuggestions = useCallback(async (text) => {
     const trimmed = text.trim();
     if (!trimmed) {
+      requestId.current += 1;
       setSuggestions([]);
+      setSuggestionsError('');
       setShowSuggestions(false);
       return;
     }
@@ -58,12 +63,23 @@ export function useMovieSearch() {
         type: item.Type,
       }));
       setSuggestions(results);
+      setSuggestionsError('');
       setShowSuggestions(results.length > 0);
       setActiveIndex(-1);
-    } catch {
+    } catch (err) {
       if (id !== requestId.current) return;
       setSuggestions([]);
-      setShowSuggestions(false);
+      setActiveIndex(-1);
+      // The server answers 404 when OMDb has no match, which is an empty
+      // list. Any other failure is shown, so a dead search does not look
+      // the same as a title that does not exist.
+      if (err?.response?.status === 404) {
+        setSuggestionsError('');
+        setShowSuggestions(false);
+      } else {
+        setSuggestionsError(readableError(err, 'Suggestions are unavailable right now.'));
+        setShowSuggestions(true);
+      }
     }
   }, []);
 
@@ -85,6 +101,7 @@ export function useMovieSearch() {
         setSearching(false);
         setQuery('');
         setSuggestions([]);
+        setSuggestionsError('');
         setShowSuggestions(false);
         setActiveIndex(-1);
       }
@@ -231,6 +248,7 @@ export function useMovieSearch() {
   return {
     query,
     suggestions,
+    suggestionsError,
     showSuggestions,
     activeIndex,
     movie,

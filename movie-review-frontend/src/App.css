@@ -284,6 +284,13 @@ body.dark-mode .navbar-search {
   scrollbar-width: thin;
 }
 
+.suggestions-dropdown--error {
+  padding: 0.7rem 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--ink-dim);
+}
+
 /* A row is a poster, a title and the year. Plain text lines gave no way to
    tell two films with the same name apart, which is exactly when the list
    matters most. */

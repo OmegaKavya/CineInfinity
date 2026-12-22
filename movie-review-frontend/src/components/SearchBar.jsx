@@ -14,6 +14,7 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
   const {
     query,
     suggestions,
+    suggestionsError,
     showSuggestions,
     activeIndex,
     onQueryChange,
@@ -24,6 +25,7 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
 
   const listId = `${id}-suggestions`;
   const open = showSuggestions && suggestions.length > 0;
+  const failed = showSuggestions && !suggestions.length && Boolean(suggestionsError);
 
   return (
     <div className="search-bar-container">
@@ -40,11 +42,17 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => setShowSuggestions(suggestions.length > 0)}
+        onFocus={() => setShowSuggestions(suggestions.length > 0 || Boolean(suggestionsError))}
         // Deliberately on a timeout: a click on a suggestion would otherwise
         // be cancelled by the blur that closes the list before it lands.
         onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
       />
+
+      {failed && (
+        <div className="suggestions-dropdown suggestions-dropdown--error" role="status">
+          {suggestionsError}
+        </div>
+      )}
 
       {open && (
         <ul className="suggestions-dropdown" id={listId} role="listbox">
