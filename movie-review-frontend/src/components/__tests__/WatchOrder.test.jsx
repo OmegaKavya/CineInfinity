@@ -32,7 +32,7 @@ describe('WatchOrder', () => {
     open();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not load this franchise/);
-    expect(screen.queryByText(/happen to agree/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/order agree/)).not.toBeInTheDocument();
 
     fetchEntry.mockImplementation(loads);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -46,7 +46,7 @@ describe('WatchOrder', () => {
     open();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/1 entry could not be loaded/);
-    expect(screen.queryByText(/happen to agree/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/order agree/)).not.toBeInTheDocument();
 
     fetchEntry.mockImplementation(loads);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -106,10 +106,10 @@ describe('WatchOrder', () => {
     fetchEntry.mockImplementation(async (id) => lateFranchise[id]);
     open();
 
-    expect(await screen.findByText(/Release order would start you on/))
-      .toHaveTextContent('Release order would start you on Series. The story starts with Prequel.');
+    expect(await screen.findByText(/release order would start you on/))
+      .toHaveTextContent('Of these, release order would start you on Series and story order on Prequel.');
     const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
-    expect(rows[0]).toContain('released 2nd');
+    expect(rows[0]).toContain('released 2nd of the 2 listed here');
     expect(rows[1]).toContain('released 1st');
   });
 
@@ -121,7 +121,7 @@ describe('WatchOrder', () => {
       await screen.findByRole('tab', { name: 'Graph' });
       await vi.waitFor(() => expect(screen.queryByRole('list', { busy: true })).toBeNull());
       expect(screen.queryByText(/released \d/)).toBeNull();
-      expect(screen.queryByText(/Release order would start/)).toBeNull();
+      expect(screen.queryByText(/release order would start/)).toBeNull();
       unmount();
     }
   });
@@ -147,7 +147,7 @@ describe('WatchOrder', () => {
     return view;
   };
   const releaseNotes = () => ({
-    contrast: screen.queryByText(/Release order would start/)?.textContent ?? null,
+    contrast: screen.queryByText(/release order would start/)?.textContent ?? null,
     ordinals: screen.getAllByRole('listitem')
       .filter((row) => /released \d/.test(row.textContent))
       .map((row) => row.querySelector('strong').textContent),
@@ -188,7 +188,7 @@ describe('WatchOrder', () => {
       const { unmount } = await show(pair, seed);
       const notes = {
         ...releaseNotes(),
-        agree: Boolean(screen.queryByText(/happen to agree/)),
+        agree: Boolean(screen.queryByText(/order agree/)),
       };
       await userEvent.click(screen.getByRole('tab', { name: 'Release order' }));
       const released = screen.getAllByRole('listitem')
@@ -223,5 +223,62 @@ describe('WatchOrder', () => {
     const { contrast, ordinals } = releaseNotes();
     expect(contrast).toMatch(/start you on Series/);
     expect(ordinals).toEqual(['Series']);
+  });
+
+  // Part 1 is followed by five sequels, one more than the trace reaches, and
+  // preceded by a prequel made later, so the two orders differ.
+  const longRun = () => Object.fromEntries([
+    ...[1, 2, 3, 4, 5, 6].map((id) => [id, entry(
+      id, `Part ${id}`, { year: 2000 + id, month: 1 },
+      [
+        ...(id === 1 ? [['PREQUEL', 7]] : []),
+        ...(id < 5 ? [['SEQUEL', id + 1]] : []),
+        ...(id === 5 ? [['SIDE_STORY', 6]] : []),
+      ]
+    )]),
+    [7, entry(7, 'Zero', { year: 2020, month: 1 }, [['SEQUEL', 1]])],
+  ]);
+
+  it('keeps places among the listed entries, and says when some were left out', async () => {
+    await show(longRun());
+
+    expect(screen.getByText(/past the trace limit/)).toBeInTheDocument();
+    expect(releaseNotes().contrast).toMatch(/Of these/);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('released 6th of the 6 listed here');
+  });
+
+  const announced = (startDate, status) => ({
+    1: entry(1, 'Series', { year: 2009, month: 7 }, [['PREQUEL', 2], ['SEQUEL', 3]]),
+    2: entry(2, 'Prequel', { year: 2016, month: 1 }, [['SEQUEL', 1]]),
+    3: { ...entry(3, 'Next', startDate, [['PREQUEL', 1]]), status },
+  });
+
+  it('places an announced entry after everything released, dated or not', async () => {
+    for (const date of [{ year: null }, { year: 2009 }]) {
+      const { unmount } = await show(announced(date, 'NOT_YET_RELEASED'));
+
+      expect(releaseNotes().contrast).toMatch(/start you on Series/);
+      expect(releaseNotes().ordinals).toEqual(['Prequel', 'Series']);
+      expect(screen.getAllByRole('listitem')[2]).toHaveTextContent('not yet released');
+      expect(screen.queryByText(/past the trace limit/)).toBeNull();
+      unmount();
+    }
+  });
+
+  it('still claims nothing when an entry that is out has no date', async () => {
+    await show(announced({ year: null }, 'FINISHED'));
+
+    expect(releaseNotes()).toEqual({ contrast: null, ordinals: [] });
+    expect(screen.queryByText(/not yet released/)).toBeNull();
+  });
+
+  it('can say the orders agree when the only undated entry is still to come', async () => {
+    await show({
+      1: entry(1, 'Series', { year: 2009, month: 7 }, [['SEQUEL', 2]]),
+      2: { ...entry(2, 'Next', { year: null }, [['PREQUEL', 1]]), status: 'NOT_YET_RELEASED' },
+    });
+
+    expect(screen.getByText('In this list, release order and story order agree.'))
+      .toBeInTheDocument();
   });
 });

@@ -136,17 +136,30 @@ export async function collectFranchise(seedId, fetchEntry, options = {}) {
     frontier = next;
   }
 
+  // Related entries the depth or entry cap kept out of the traversal.
+  const cut = new Set(
+    edges.map((e) => e.to).filter((id) => !entries.has(id) && !failed.includes(id))
+  );
+
   // Drop edges pointing at entries the traversal never reached, so the graph
   // is internally consistent.
   return {
     entries,
     edges: edges.filter((e) => entries.has(e.from) && entries.has(e.to)),
     failed,
+    cut: [...cut],
   };
 }
 
-/** Release year/month as a sortable number; unknown dates sort last. */
+/** Announced but not out, so it falls after everything that is. */
+export const unreleased = (entry) => entry.status === 'NOT_YET_RELEASED';
+
+/**
+ * Release year/month as a sortable number. Unknown dates sort last, and
+ * unreleased entries after those.
+ */
 function releaseKey(entry) {
+  if (unreleased(entry)) return Infinity;
   const { year, month } = entry.startDate || {};
   if (!year) return Number.MAX_SAFE_INTEGER;
   return year * 100 + (month || 0);
@@ -259,7 +272,7 @@ export function storyOrder({ entries, edges }, options = {}) {
 /**
  * Build the three orderings for a franchise.
  *
- * @returns {{release:object[], story:object[], essential:object[], cycles:number[], incomplete:number[], failed:number[]}}
+ * @returns {{release:object[], story:object[], essential:object[], cycles:number[], incomplete:number[], failed:number[], cut:number[]}}
  */
 export function watchOrders(graph, seedId) {
   const { entries } = graph;
@@ -291,5 +304,6 @@ export function watchOrders(graph, seedId) {
     cycles,
     incomplete,
     failed: graph.failed,
+    cut: graph.cut ?? [],
   };
 }

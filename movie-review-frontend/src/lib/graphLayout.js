@@ -13,6 +13,8 @@
  * whole argument of the page, drawn rather than asserted.
  */
 
+import { unreleased } from './franchiseGraph';
+
 /**
  * Longest path from any root, which is the column a node belongs in.
  *
@@ -132,10 +134,19 @@ const TYPE_RANK = ['SEQUEL', 'PREQUEL', 'SIDE_STORY'];
  * answer false rather than reach the comparison. Within one year the months
  * decide, and only when both are known: an unknown month is not January.
  */
-export function releasedAfter(a, b) {
+function releasedAfter(a, b) {
   if (!a?.year || !b?.year) return false;
   if (a.year !== b.year) return a.year > b.year;
   return Boolean(a.month && b.month) && a.month > b.month;
+}
+
+/**
+ * Whether entry a is known to come out after entry b. Anything released comes
+ * before anything that is not, whatever their dates say.
+ */
+export function releasedLater(a, b) {
+  if (unreleased(a) || unreleased(b)) return unreleased(a) && !unreleased(b);
+  return releasedAfter(a.startDate, b.startDate);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -160,7 +171,7 @@ export function releaseLabel(startDate) {
 export function drawableFranchise(graph, orders) {
   const spine = orders.essential.length ? orders.essential : orders.story;
   const keep = new Set(spine.map((e) => e.id));
-  const released = new Map(spine.map((e) => [e.id, e.startDate]));
+  const byId = new Map(spine.map((e) => [e.id, e]));
   // AniList states each link from both ends: A names B as its SEQUEL and B
   // names A as its PREQUEL. Once the PREQUEL is flipped the two are the same
   // arrow, and drawing both stacked two on every spine link and doubled the
@@ -182,7 +193,7 @@ export function drawableFranchise(graph, orders) {
     // forwards while the dates run backwards: the case the page is about.
     // Every link is a PREQUEL from one end and a SEQUEL from the other, so
     // the relation type cannot single these out; the dates can.
-    backwards: releasedAfter(released.get(edge.from), released.get(edge.to)),
+    backwards: releasedLater(byId.get(edge.from), byId.get(edge.to)),
   }));
   return { spine, keep, drawn: layout(spine, edges) };
 }

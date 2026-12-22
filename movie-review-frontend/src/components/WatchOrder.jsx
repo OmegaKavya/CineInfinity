@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { fetchEntry } from '../api/anilist';
 import { readableError, visitorError } from '../api/client';
-import { collectFranchise, watchOrders } from '../lib/franchiseGraph';
-import { drawableFranchise, releasedAfter } from '../lib/graphLayout';
+import { collectFranchise, unreleased, watchOrders } from '../lib/franchiseGraph';
+import { drawableFranchise, releasedLater } from '../lib/graphLayout';
 import FranchiseGraph from './FranchiseGraph';
 import SimilarAnime from './SimilarAnime';
 
@@ -54,7 +54,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         if (!current) return;
         // Nothing came back, not even the entry asked for: that is a failed
         // request, not a franchise. Treated as data, an empty traversal used
-        // to render as "release order and story order happen to agree".
+        // to render as "release order and story order agree".
         if (!graph.entries.size) {
           throw visitorError('Could not load this franchise from AniList right now. The server may be starting up; try again in a minute.');
         }
@@ -99,19 +99,20 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
     orders &&
     orders.release.map((e) => e.id).join() !== orders.story.map((e) => e.id).join();
 
-  // A release place is a fact only when the entry's date is known to fall
-  // before or after every other one, and nothing is missing or guessed.
+  // A release place is stated among the listed entries, and only when the
+  // entry is known to be out before or after every other one of them. Without
+  // a prequel, a failed entry or a broken cycle, the list itself is in doubt.
   const complete =
     orders &&
     !orders.failed.length && !orders.incomplete.length && !orders.cycles.length;
   const releasePlace = new Map();
   if (complete) {
     orders.release.forEach((entry, i) => {
-      const settled = orders.release.every(
+      const settled = !unreleased(entry) && orders.release.every(
         (other) =>
           other.id === entry.id ||
-          releasedAfter(entry.startDate, other.startDate) ||
-          releasedAfter(other.startDate, entry.startDate)
+          releasedLater(entry, other) ||
+          releasedLater(other, entry)
       );
       if (settled) releasePlace.set(entry.id, i);
     });
@@ -120,9 +121,12 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
   const contrast =
     showReleasePlace &&
     releasePlace.has(orders.release[0].id) &&
-    releasedAfter(orders.story[0].startDate, orders.release[0].startDate);
+    releasedLater(orders.story[0], orders.release[0]);
+  // One announced entry has a known place, last. Two have no order yet.
   const agrees =
-    complete && !differs && orders.story.length > 1 && releasePlace.size === orders.story.length;
+    complete && !differs && orders.story.length > 1 &&
+    orders.story.filter(unreleased).length <= 1 &&
+    orders.story.every((entry) => unreleased(entry) || releasePlace.has(entry.id));
 
   return (
     <section className="watch-order">
@@ -194,7 +198,7 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
 
       {agrees && (
         <p className="watch-order__note">
-          For this franchise, release order and story order happen to agree.
+          In this list, release order and story order agree.
         </p>
       )}
 
@@ -220,10 +224,16 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         </p>
       )}
 
+      {orders && orders.cut.length > 0 && (
+        <p className="watch-order__note">
+          Some related entries are past the trace limit and are not listed here.
+        </p>
+      )}
+
       {contrast && (
         <p className="watch-order__contrast">
-          Release order would start you on <strong>{orders.release[0].title}</strong>. The story
-          starts with <strong>{orders.story[0].title}</strong>.
+          Of these, release order would start you on <strong>{orders.release[0].title}</strong> and
+          story order on <strong>{orders.story[0].title}</strong>.
         </p>
       )}
 
@@ -243,9 +253,10 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
                   {entry.format}
                   {entry.episodes ? ` · ${entry.episodes} ep` : ''}
                   {entry.startDate?.year ? ` · ${entry.startDate.year}` : ''}
+                  {unreleased(entry) ? ' · not yet released' : ''}
                   {KIND_LABEL[entry.kind] ? ` · ${KIND_LABEL[entry.kind]}` : ''}
                   {showReleasePlace && releasePlace.has(entry.id) && releasePlace.get(entry.id) !== index
-                    ? ` · released ${ordinal(releasePlace.get(entry.id) + 1)}`
+                    ? ` · released ${ordinal(releasePlace.get(entry.id) + 1)} of the ${orders.release.length} listed here`
                     : ''}
                 </small>
               </span>

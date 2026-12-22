@@ -156,6 +156,15 @@ describe('AniList through the backend', () => {
     return import('../anilist');
   };
 
+  it('keeps the release status of an entry', async () => {
+    const post = vi.fn().mockResolvedValue({ data: { data: { Media: {
+      id: 9, title: { english: 'Nine' }, status: 'NOT_YET_RELEASED',
+    } } } });
+    const { fetchEntry } = await withClient({ api: { post } });
+
+    expect((await fetchEntry(9)).status).toBe('NOT_YET_RELEASED');
+  });
+
   it('wakes a sleeping server and retries once, with a longer timeout', async () => {
     const post = vi.fn()
       .mockRejectedValueOnce({ isAxiosError: true, code: 'ERR_NETWORK' })

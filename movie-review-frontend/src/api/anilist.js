@@ -53,6 +53,8 @@ function toEntry(media) {
     title: media.title?.english || media.title?.romaji || 'Untitled',
     romaji: media.title?.romaji,
     format: media.format,
+    // Absent from a server that does not request it yet.
+    status: media.status,
     episodes: media.episodes,
     startDate: media.startDate,
     averageScore: media.averageScore,
