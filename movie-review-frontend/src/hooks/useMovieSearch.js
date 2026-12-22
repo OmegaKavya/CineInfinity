@@ -11,6 +11,10 @@ const NO_SUCH_TITLE = 'No film by that name. Try a different spelling.';
 // win whichever answers first.
 let latestChoice = 0;
 
+// Each search instance draws its notice in the same spot, so only one of them
+// may hold a message: this clears whichever does.
+let clearShownNotice = null;
+
 /** Overtake every pending choice: the visitor has gone somewhere else. */
 export function retireChoices() {
   latestChoice += 1;
@@ -121,7 +125,15 @@ export function useMovieSearch({ onFound } = {}) {
     setShowSuggestions(false);
   }, [cancelFetch]);
 
+  /** Put a message in the notice, taking it from any other instance. */
+  const report = useCallback((message) => {
+    clearShownNotice?.();
+    setError(message);
+    clearShownNotice = () => setError('');
+  }, []);
+
   const startChoice = useCallback(() => {
+    clearShownNotice?.();
     const own = ++lookupId.current;
     const choice = ++latestChoice;
     const newestHere = () => own === lookupId.current;
@@ -169,7 +181,7 @@ export function useMovieSearch({ onFound } = {}) {
   const searchByTitle = useCallback(async () => {
     const trimmed = query.trim();
     if (!trimmed) {
-      setError('Type a film title first.');
+      report('Type a film title first.');
       return;
     }
     dropSuggestions();
@@ -186,18 +198,18 @@ export function useMovieSearch({ onFound } = {}) {
         setError('');
         onFound?.(data.imdbID);
       } else {
-        setError(NO_SUCH_TITLE);
+        report(NO_SUCH_TITLE);
       }
     } catch (err) {
       if (!lookup.wins()) return;
       clearBox();
-      setError(
+      report(
         err?.response?.status === 404 ? NO_SUCH_TITLE : readableError(err, 'The search failed.')
       );
     } finally {
       if (lookup.newestHere()) setSearching(false);
     }
-  }, [query, dropSuggestions, startChoice, clearBox, onFound]);
+  }, [query, dropSuggestions, startChoice, clearBox, report, onFound]);
 
   /**
    * Resolve a catalogue card to its IMDb id without opening it.
@@ -229,7 +241,7 @@ export function useMovieSearch({ onFound } = {}) {
         return film;
       };
       const fail = (message) => {
-        if (lookup.wins()) setError(message);
+        if (lookup.wins()) report(message);
         return null;
       };
       setSearching(true);
@@ -258,7 +270,7 @@ export function useMovieSearch({ onFound } = {}) {
         if (lookup.newestHere()) setSearching(false);
       }
     },
-    [dropSuggestions, startChoice]
+    [dropSuggestions, startChoice, report]
   );
 
   const onQueryChange = useCallback(

@@ -297,3 +297,48 @@ describe('a film page that failed to load', () => {
     await filmHeading('Dune');
   });
 });
+
+describe('the search notice', () => {
+  const notices = () => document.querySelectorAll('.search-notice');
+
+  it('does not follow the visitor to another page', async () => {
+    const leave = {
+      'by a link': () => fireEvent.click(screen.getByRole('link', { name: 'Reviews' })),
+      'by opening a film': () => enter('hero-search', 'Dune'),
+    };
+    for (const [way, go] of Object.entries(leave)) {
+      open('/');
+      enter('navbar-search', 'No Such Film');
+      await screen.findByText(NO_MATCH);
+      go();
+      await vi.waitFor(() => expect(path, way).not.toBe('/'));
+      expect(notices(), way).toHaveLength(0);
+      cleanup();
+    }
+  });
+
+  it('is only ever one, for the latest choice', async () => {
+    api.get.mockImplementation((url, config) =>
+      url.startsWith('/movies/omdb/') || url.startsWith('/movies/resolve/')
+        ? notFound()
+        : respond(url, config)
+    );
+    const card404 = 'Could not find "Heat" in the review database.';
+    const fail = {
+      navbar: [() => enter('navbar-search', 'No Such Film'), NO_MATCH],
+      card: [async () => fireEvent.click(await card()), card404],
+    };
+    for (const [first, second] of [['navbar', 'card'], ['card', 'navbar']]) {
+      open('/');
+      await fail[first][0]();
+      await screen.findByText(fail[first][1]);
+      await fail[second][0]();
+      await screen.findByText(fail[second][1]);
+      expect(notices(), `${first} then ${second}`).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(notices()).toHaveLength(0);
+      cleanup();
+    }
+  });
+});
