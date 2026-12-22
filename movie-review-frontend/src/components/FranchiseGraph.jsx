@@ -80,7 +80,16 @@ export default function FranchiseGraph({ drawn, onSelect }) {
   );
 }
 
+// `max` counts lowercase letters. Capitals are about a third wider, and many
+// titles are written in them, so a plain character count overflows the box.
 function truncate(text, max) {
   const value = String(text || '');
-  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+  let width = 0;
+  let keep = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    width += /[A-Z0-9MWmw]/.test(value[i]) ? 1.35 : 1;
+    if (width > max) return `${value.slice(0, keep).trimEnd()}…`;
+    if (width <= max - 1) keep = i + 1;
+  }
+  return value;
 }
