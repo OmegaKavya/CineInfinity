@@ -137,7 +137,7 @@ caller can cause at most 400 uncached lookups a day.
 
 ```bash
 cd movie-review-frontend && npm test    # 266
-cd movie-review-backend  && npm test    # 147
+cd movie-review-backend  && npm test    # 148
 ```
 
 The backend suite includes the review API end to end, real HTTP against real

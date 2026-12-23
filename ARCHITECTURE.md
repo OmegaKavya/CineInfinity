@@ -133,7 +133,7 @@ AniList allows a number of requests a minute, whatever each one asks for. `colle
 
 ## 6. Quality Assurance
 
-**413 automated tests**: 266 frontend (Vitest), 147 backend (`node:test`).
+**414 automated tests**: 266 frontend (Vitest), 148 backend (`node:test`).
 
 The backend suite includes the review API end to end, real HTTP against real handlers and real Mongoose on an in-memory MongoDB, with only Firebase stubbed. It requires no keys and nothing provisioned.
 

@@ -19,7 +19,7 @@ const app = express();
 
 // Middleware
 
-// Render puts exactly one proxy in front of this service. Without this,
+// One proxy is trusted for the address in X-Forwarded-For. Without this,
 // `req.ip` is the proxy's address for every visitor, so the limiters below
 // share one bucket across all of them: the 300-request ceiling applies to the
 // whole site rather than to each caller, and the auth limit of 20 is shared
@@ -29,6 +29,9 @@ const app = express();
 // can prepend an address of their choosing and present a fresh one per
 // request, which disables the limiters for the only caller they are for.
 app.set("trust proxy", 1);
+// The trusted entry is still a Cloudflare machine on Render, so this puts the
+// visitor's own address there.
+app.use(require("./lib/visitorAddress").visitorAddress);
 
 app.disable("x-powered-by");
 app.use(helmet());
