@@ -212,3 +212,8 @@ never needed that variable.
   passed to disambiguate, and there two films sharing a title and a year would
   still collide. If OMDb lacks the exact film, or the lookup fails, the card
   shows an error and opens nothing.
+
+## License
+
+The code is [MIT](LICENSE). Film and anime data, posters and covers come from TMDb, OMDb and AniList and
+stay under their own terms.
