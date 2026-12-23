@@ -15,20 +15,40 @@
       ],
       "headers": [
         {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            },
+            {
+              "key": "Permissions-Policy",
+              "value": "camera=(), microphone=(), geolocation=()"
+            },
+            {
+              "key": "Content-Security-Policy-Report-Only",
+              "value": "default-src 'self'; script-src 'self' https://apis.google.com; connect-src 'self' https://movie-review-webapp-vyps.onrender.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src 'self' data: https://image.tmdb.org https://*.media-amazon.com https://*.media-imdb.com https://*.ssl-images-amazon.com https://*.anilist.co https://*.googleusercontent.com https://omegakavya.github.io; media-src https://omegakavya.github.io; style-src 'self' 'unsafe-inline'; frame-src https://movie-e78c5.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+            }
+          ]
+        },
+        {
           "source": "/assets/**",
           "headers": [
             {
               "key": "Cache-Control",
               "value": "public, max-age=31536000, immutable"
-            }
-          ]
-        },
-        {
-          "source": "/index.html",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
             }
           ]
         }
