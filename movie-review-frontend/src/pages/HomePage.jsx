@@ -4,6 +4,7 @@ import AnimeSearch from '../components/AnimeSearch';
 import Catalogue from '../components/Catalogue';
 import Trending from '../components/Trending';
 import SearchNotice from '../components/SearchNotice';
+import SiteVideo from '../components/SiteVideo';
 import { useAuth } from '../context/AuthContext';
 import { useCatalogue } from '../hooks/useCatalogue';
 import { useMovieSearch } from '../hooks/useMovieSearch';
@@ -54,6 +55,8 @@ export default function HomePage() {
         >
           <AnimeSearch onSelect={(item) => navigate(`/anime/${item.id}`)} />
         </Catalogue>
+
+        <SiteVideo />
 
         <Catalogue
           title="Hollywood"

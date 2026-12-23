@@ -1,0 +1,118 @@
+/* The poster on the home page, and the dialog its video plays in. */
+
+.site-video { margin: 2.5rem 0; }
+
+.site-video__open {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+/* Undoes the site-wide button hover, which scales and glows. */
+.site-video__open:hover { transform: none; box-shadow: none; }
+
+/* The ratio holds the space while the poster loads. */
+.site-video__poster {
+  position: relative;
+  flex: none;
+  width: clamp(136px, 40vw, 240px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+}
+.site-video__poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.site-video__poster svg {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--neon-fill);
+}
+@media (max-width: 640px) {
+  .site-video__poster svg { left: 5px; bottom: 5px; width: 14px; height: 14px; padding: 6px; }
+}
+
+.site-video__open b { display: block; font-size: clamp(1rem, 2.5vw, 1.2rem); line-height: 1.3; }
+.site-video__length { display: block; margin-top: 0.25rem; font-size: 0.88rem; color: var(--ink-dim); }
+
+.site-video__open:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+
+@media (hover: hover) {
+  .site-video__open:hover b { text-decoration: underline; text-underline-offset: 4px; }
+}
+
+/* ---- dialog ---- */
+
+html:has(.site-video__dialog[open]) { overflow: hidden; }
+
+.site-video__dialog {
+  --screen: 100vh;
+  /* Close button above the video, and the same space below it. */
+  --around: 128px;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  background: rgba(8, 8, 10, 0.95);
+  color: #fff;
+}
+@supports (height: 100dvh) {
+  .site-video__dialog { --screen: 100dvh; }
+}
+.site-video__dialog[open] { display: grid; place-items: center; }
+.site-video__dialog::backdrop { background: none; }
+
+.site-video__stage {
+  position: relative;
+  width: min(100%, 1280px, calc((var(--screen) - var(--around)) * 16 / 9));
+}
+.site-video__stage[data-cut='phone'] {
+  width: min(100%, calc((var(--screen) - var(--around)) * 9 / 16));
+}
+
+.site-video__stage video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: #000;
+}
+.site-video__stage[data-cut='phone'] video { aspect-ratio: 9 / 16; }
+
+.site-video__stage video:focus-visible,
+.site-video__close:focus-visible { outline: 2px solid #ff5ca8; outline-offset: 2px; }
+
+.site-video__close {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-height: 44px;
+  padding: 0 0.9rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+}
+.site-video__close:hover { transform: none; box-shadow: none; text-decoration: underline; }
+
+.site-video__failed {
+  position: absolute;
+  inset: auto 0 calc(50% - 1.5em);
+  margin: 0;
+  padding: 0 1rem;
+  text-align: center;
+}
