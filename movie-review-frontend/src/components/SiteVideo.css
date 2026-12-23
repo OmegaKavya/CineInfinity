@@ -111,8 +111,11 @@ html:has(.site-video__dialog[open]) { overflow: hidden; }
 
 .site-video__failed {
   position: absolute;
-  inset: auto 0 calc(50% - 1.5em);
-  margin: 0;
-  padding: 0 1rem;
+  inset: auto 1rem calc(50% - 1.5em);
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: #08080a;
   text-align: center;
 }

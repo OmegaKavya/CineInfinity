@@ -21,6 +21,7 @@ export default function SiteVideo() {
   const videoRef = useRef(null);
   const tabbed = useRef(false);
   const pausedBefore = useRef(false);
+  const pressedOutside = useRef(false);
 
   if (!seconds) return null;
 
@@ -89,8 +90,13 @@ export default function SiteVideo() {
         aria-label="CineInfinity video"
         aria-describedby="site-video-about"
         onClose={() => setCut(null)}
+        // A press that starts on the video and ends beside it also arrives here
+        // as a click on the dialog, so where it started decides.
+        onPointerDown={(event) => {
+          pressedOutside.current = event.target === dialogRef.current;
+        }}
         onClick={(event) => {
-          if (event.target === dialogRef.current) close();
+          if (event.target === dialogRef.current && pressedOutside.current) close();
         }}
       >
         <p id="site-video-about" hidden>
