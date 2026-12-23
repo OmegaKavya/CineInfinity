@@ -35,6 +35,7 @@ Module._load = function patched(request, parent, isMain) {
 };
 
 const { requireAuth } = require("../middleware/auth");
+const login = require("../routes/authRoutes").stack[0].route.stack[0].handle;
 Module._load = realLoad;
 Module._resolveFilename = realResolve;
 
@@ -81,6 +82,9 @@ test("the token is checked for revocation, not just signature", async () => {
   await call("Bearer good-token");
   assert.strictEqual(verified[0][0], "good-token");
   assert.strictEqual(verified[0][1], true, "checkRevoked should be true");
+
+  await login({ body: { token: "good-token" } }, { json() {} });
+  assert.deepStrictEqual(verified[1], ["good-token", true], "the sign-in route skips the check");
 });
 
 test("a rejected token produces 401, never a 500", async () => {
