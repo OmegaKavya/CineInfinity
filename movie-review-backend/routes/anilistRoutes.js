@@ -25,19 +25,25 @@ const OPERATIONS = require("../lib/anilistQueries");
 const { UPSTREAM_UNAVAILABLE } = require("../lib/upstream");
 const { createCache } = require("../lib/cache");
 
+/** Says how long until the caller may ask again, which a page can wait for. */
+const refusal = (error) => (req) => ({
+  error,
+  retryAfterSeconds: Math.max(1, Math.ceil((req.rateLimit.resetTime.getTime() - Date.now()) / 1000)),
+});
+
 // The operation allowlist stops arbitrary queries and the cache absorbs
 // repeats, but neither bounds how often one caller causes an upstream
-// request. `variables` is part of the cache key, so distinct variables evict
-// the working set and every request after that is forwarded to AniList from
-// this server's address, which is the one that gets blocked. The global
-// limiter in server.js is a ceiling for the whole service; this one is for
-// this route.
+// request. `variables` is part of the cache key, so asking for one id after
+// another evicts the working set, and every request after that is forwarded to
+// AniList from this server's address, which is the one that gets blocked. The
+// global limiter in server.js is a ceiling for the whole service; this one is
+// for this route.
 const anilistLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 120,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many requests. Please try again shortly." },
+  message: refusal("Too many requests. Please try again shortly."),
 });
 
 // Title searches are counted apart. A search box sends one request per pause
@@ -48,7 +54,7 @@ const searchLimiter = rateLimit({
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many searches. Please try again shortly." },
+  message: refusal("Too many searches. Please try again shortly."),
 });
 
 // Most results, and fewest letters, for each operation that takes a title. One
@@ -77,20 +83,57 @@ const isSearch = (operation) => Object.hasOwn(SEARCH_SIZE, operation);
 const limit = (req, res, next) =>
   (isSearch(req.body?.operation) ? searchLimiter : anilistLimiter)(req, res, next);
 
-const MAX_VARIABLE_KEYS = 12;
-const MAX_VARIABLES_BYTES = 2048;
+const MAX_PAGE = 50;
+const isId = (value) => Number.isInteger(value) && value > 0;
+const isCount = (value) => isId(value) && value <= MAX_PAGE;
 
-function variablesAreAcceptable(variables) {
-  if (variables === undefined || variables === null) return true;
-  if (typeof variables !== "object" || Array.isArray(variables)) return false;
-  if (Object.keys(variables).length > MAX_VARIABLE_KEYS) return false;
-  let serialised;
-  try {
-    serialised = JSON.stringify(variables);
-  } catch {
-    return false; // circular, so not serialisable into a cache key either
+/**
+ * The variables each other operation reads, or null when they are unusable.
+ * Only these are kept: what is forwarded is also the cache key, so one stray
+ * field would make every request a new entry and a new upstream call.
+ */
+const VARIABLES = {
+  entry: ({ id }) => (isId(id) ? { id } : null),
+  entries: ({ ids }) =>
+    Array.isArray(ids) && isCount(ids.length) && ids.every(isId)
+      ? { ids: [...new Set(ids)].sort((a, b) => a - b) }
+      : null,
+  popular: ({ page = 1, perPage = 20 }) => (isCount(page) && isCount(perPage) ? { page, perPage } : null),
+};
+
+const keyFor = (operation, variables) => `anilist:${operation}:${JSON.stringify(variables)}`;
+
+async function askAnilist(operation, variables) {
+  const response = await axios.post(
+    ENDPOINT,
+    { query: OPERATIONS[operation], variables },
+    {
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      timeout: 12000,
+    }
+  );
+  if (response.data?.errors?.length) {
+    throw new Error(response.data.errors[0].message || "AniList rejected the query.");
   }
-  return serialised.length <= MAX_VARIABLES_BYTES;
+  return response.data?.data;
+}
+
+/**
+ * Several entries for one upstream request. AniList counts requests, not
+ * entries, and allows few of them a minute. Each entry is held under the key
+ * the single operation uses, so either one serves the other.
+ */
+async function fetchEntries(cache, { ids }) {
+  const held = new Map(ids.map((id) => [id, cache.get(keyFor("entry", { id }))?.Media]));
+  const missing = { ids: ids.filter((id) => !held.get(id)) };
+  if (missing.ids.length) {
+    const data = await cache.wrap(keyFor("entries", missing), () => askAnilist("entries", missing));
+    for (const media of data.Page.media) {
+      held.set(media.id, media);
+      cache.set(keyFor("entry", { id: media.id }), { Media: media });
+    }
+  }
+  return { Page: { media: [...held.values()].filter(Boolean) } };
 }
 
 module.exports = function createAnilistRouter(cache) {
@@ -98,51 +141,31 @@ module.exports = function createAnilistRouter(cache) {
   const searchCache = createCache({ max: 200, ttlMs: 60 * 60 * 1000 });
 
   router.post("/graphql", limit, async (req, res) => {
-    const { operation } = req.body || {};
-    let { variables } = req.body || {};
+    const { operation, variables: given } = req.body || {};
 
     // Own keys only: "constructor" is a property of every object.
-    const document = Object.hasOwn(OPERATIONS, operation) ? OPERATIONS[operation] : undefined;
-    if (!document) {
+    if (!Object.hasOwn(OPERATIONS, operation)) {
       return res.status(400).json({
         error: `Unknown operation. Expected one of: ${Object.keys(OPERATIONS).join(", ")}.`,
       });
     }
 
-    if (!variablesAreAcceptable(variables)) {
-      return res.status(400).json({ error: "Invalid variables." });
+    const variables = isSearch(operation)
+      ? searchVariables(operation, given)
+      : VARIABLES[operation](given || {});
+    if (!variables) {
+      return res.status(400).json({
+        error: isSearch(operation)
+          ? `A search needs ${MIN_SEARCH_LENGTH[operation]} to ${MAX_SEARCH_LENGTH} characters.`
+          : "Invalid variables.",
+      });
     }
-
-    if (isSearch(operation)) {
-      variables = searchVariables(operation, variables);
-      if (!variables) {
-        return res.status(400).json({
-          error: `A search needs ${MIN_SEARCH_LENGTH[operation]} to ${MAX_SEARCH_LENGTH} characters.`,
-        });
-      }
-    }
-
-    // Variables are part of the cache identity, so "popular page 2" and
-    // "popular page 3" are different entries rather than one overwriting
-    // the other.
-    const key = `anilist:${operation}:${JSON.stringify(variables || {})}`;
 
     try {
       const store = isSearch(operation) ? searchCache : cache;
-      const data = await store.wrap(key, async () => {
-        const response = await axios.post(
-          ENDPOINT,
-          { query: document, variables: variables || {} },
-          {
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            timeout: 12000,
-          }
-        );
-        if (response.data?.errors?.length) {
-          throw new Error(response.data.errors[0].message || "AniList rejected the query.");
-        }
-        return response.data?.data;
-      });
+      const data = operation === "entries"
+        ? await fetchEntries(cache, variables)
+        : await store.wrap(keyFor(operation, variables), () => askAnilist(operation, variables));
 
       res.json({ data });
     } catch (error) {
@@ -150,7 +173,12 @@ module.exports = function createAnilistRouter(cache) {
       // can say "try again shortly" rather than "something went wrong".
       const upstream = error.response?.status;
       if (upstream === 429) {
-        return res.status(429).json({ error: "AniList is rate-limiting. Try again shortly." });
+        const wait = Number.parseInt(error.response.headers?.["retry-after"], 10);
+        if (wait > 0) res.set("Retry-After", String(wait));
+        return res.status(429).json({
+          error: "AniList is rate-limiting. Try again shortly.",
+          ...(wait > 0 ? { retryAfterSeconds: wait } : {}),
+        });
       }
       // The detail goes to the log, not the response: it can name hosts and
       // resolver errors that mean nothing to a visitor.

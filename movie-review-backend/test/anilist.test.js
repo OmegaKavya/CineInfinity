@@ -9,9 +9,14 @@ const assert = require("node:assert");
 const axios = require("axios");
 
 const sent = [];
+let refusal = null;
 axios.post = async (_url, body) => {
   sent.push(body);
-  return { data: { data: { ok: true } } };
+  if (refusal) throw refusal;
+  const { ids } = body.variables;
+  // AniList leaves out an id it does not know.
+  const media = (ids || []).filter((id) => id !== 404).map((id) => ({ id }));
+  return { data: { data: ids ? { Page: { media } } : { ok: true, Media: { id: body.variables.id } } } };
 };
 
 const app = require("../server");
@@ -28,6 +33,7 @@ test.before(async () => {
 
 test.beforeEach(() => {
   sent.length = 0;
+  refusal = null;
 });
 
 test.after(() => new Promise((resolve) => server.close(resolve)));
@@ -80,11 +86,47 @@ test("a name every object inherits is not an operation", async () => {
   assert.strictEqual(sent.length, 0);
 });
 
-test("running out of title searches leaves watch orders working", async () => {
-  let status = 200;
-  for (let i = 0; i < 130 && status === 200; i += 1) {
-    status = (await ask("suggest", { search: `title ${i}` })).status;
+test("several entries cost one upstream request, and none for those already held", async () => {
+  await ask("entry", { id: 101 });
+  const res = await ask("entries", { ids: [103, 101, 102, 103, 404] });
+  const { data } = await res.json();
+  assert.deepStrictEqual(data.Page.media.map((m) => m.id).sort(), [101, 102, 103]);
+  assert.deepStrictEqual(sent.map((s) => s.variables), [{ id: 101 }, { ids: [102, 103, 404] }]);
+
+  await ask("entry", { id: 102 });
+  assert.strictEqual(sent.length, 2, "an entry fetched in a batch was asked for again");
+});
+
+test("only the variables an operation reads are forwarded or tell two requests apart", async () => {
+  await ask("entry", { id: 201, x: 1 });
+  await ask("entry", { id: 201, x: 2 });
+  await ask("popular", { page: 2, perPage: 20, x: 3 });
+  assert.deepStrictEqual(sent.map((s) => s.variables), [{ id: 201 }, { page: 2, perPage: 20 }]);
+
+  const unusable = [
+    ["entry", { id: null }], ["entry", undefined], ["popular", { page: 0 }], ["popular", { perPage: 500 }],
+    ["entries", { ids: [] }], ["entries", { ids: [1, "2"] }], ["entries", { ids: Array.from({ length: 51 }, (_, i) => i + 1) }],
+  ];
+  for (const [operation, variables] of unusable) {
+    assert.strictEqual((await ask(operation, variables)).status, 400, JSON.stringify([operation, variables]));
   }
-  assert.strictEqual(status, 429);
+  assert.strictEqual(sent.length, 2);
+});
+
+test("a refusal by AniList says how long it lasts", async () => {
+  refusal = Object.assign(new Error("429"), { response: { status: 429, headers: { "retry-after": "51" } } });
+  const res = await ask("entry", { id: 301 });
+  assert.strictEqual(res.status, 429);
+  assert.strictEqual((await res.json()).retryAfterSeconds, 51);
+});
+
+test("running out of title searches leaves watch orders working", async () => {
+  let res = { status: 200 };
+  for (let i = 0; i < 130 && res.status === 200; i += 1) {
+    res = await ask("suggest", { search: `title ${i}` });
+  }
+  assert.strictEqual(res.status, 429);
+  const { retryAfterSeconds } = await res.json();
+  assert.ok(retryAfterSeconds > 0 && retryAfterSeconds <= 900, `wait was ${retryAfterSeconds}`);
   assert.strictEqual((await ask("entry", { id: 2 })).status, 200);
 });

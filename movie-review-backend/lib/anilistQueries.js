@@ -7,8 +7,8 @@
  * lives here.
  *
  * These must stay in step with the shapes the frontend reads in
- * src/api/anilist.js. The full field list is shared by popular, search and
- * entry, so a field added for one is available to the others. Suggestions are
+ * src/api/anilist.js. The full field list is shared by popular, search,
+ * entry and entries, so a field added for one is available to the others. Suggestions are
  * asked for while a title is being typed, so they carry only what a list of
  * choices shows.
  */
@@ -55,6 +55,11 @@ module.exports = {
         coverImage { medium }
       }
     }
+  }`,
+
+  // Fifty is the most AniList puts on a page, so a request never needs a second.
+  entries: `query ($ids: [Int]) {
+    Page(perPage: 50) { media(id_in: $ids) { ${MEDIA_FIELDS} } }
   }`,
 
   entry: `query ($id: Int) { Media(id: $id) { ${MEDIA_FIELDS} } }`,
