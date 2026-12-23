@@ -10,6 +10,17 @@
  * sends an operation name rather than arbitrary GraphQL.
  */
 import { api, looksAsleep, visitorError, wakeBackend } from './client';
+import { waitText } from '../lib/waitAndRetry';
+
+/**
+ * How long a refusal asks for, in seconds, or null when it does not say. A
+ * server that sends no number still says which limit it was: AniList's covers
+ * a minute, while the server's own can last a quarter of an hour.
+ */
+function waitAsked({ data }) {
+  if (data?.retryAfterSeconds > 0) return data.retryAfterSeconds;
+  return String(data?.error).startsWith('AniList') ? 60 : null;
+}
 
 async function query(operation, variables, options = {}) {
   const { retried = false, onWaking, stillWanted = () => true } = options;
@@ -24,9 +35,12 @@ async function query(operation, variables, options = {}) {
     return data.data;
   } catch (error) {
     if (error.response?.status === 429) {
+      const waitSeconds = waitAsked(error.response);
       throw Object.assign(
-        visitorError('AniList is rate-limiting us. Try again in a moment.'),
-        { rateLimited: true }
+        visitorError(
+          `Too many anime lookups just now. Try again in ${waitSeconds ? waitText(waitSeconds) : 'a few minutes'}.`
+        ),
+        { rateLimited: true, waitSeconds }
       );
     }
 
@@ -45,7 +59,10 @@ async function query(operation, variables, options = {}) {
     }
 
     // Not the server's error text: that is for the server's log.
-    throw visitorError('Could not reach AniList. Try again in a moment.');
+    throw Object.assign(
+      visitorError('Could not reach AniList. Try again in a moment.'),
+      { status: error.response?.status }
+    );
   }
 }
 
@@ -185,4 +202,31 @@ export async function fetchEntry(id) {
 
   cache.set(id, promise);
   return promise;
+}
+
+const BATCH = 50; // the most entries AniList returns in one page
+
+// Cleared when the server turns out not to know the operation, which is the
+// case for one deployed before it was added.
+let batches = true;
+
+/**
+ * Load several entries in one request, for fetchEntry to answer from.
+ *
+ * Only a head start: an entry left out of the reply, or a batch that fails, is
+ * asked for singly by fetchEntry. A rate limit is thrown, since every single
+ * request after it would be refused as well.
+ */
+export async function prefetchEntries(ids) {
+  const missing = ids.filter((id) => !cache.has(id));
+  for (let i = 0; batches && missing.length - i > 1; i += BATCH) {
+    try {
+      const data = await query('entries', { ids: missing.slice(i, i + BATCH) });
+      data.Page.media.forEach((media) => cache.set(media.id, Promise.resolve(toEntry(media))));
+    } catch (error) {
+      if (error.rateLimited) throw error;
+      if (error.status !== 400) return;
+      batches = false;
+    }
+  }
 }

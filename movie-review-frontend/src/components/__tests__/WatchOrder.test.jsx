@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 vi.stubEnv('VITE_API_BASE_URL', 'http://api.test/api');
 
 const fetchEntry = vi.hoisted(() => vi.fn());
-vi.mock('../../api/anilist', () => ({ fetchEntry }));
+vi.mock('../../api/anilist', () => ({ fetchEntry, prefetchEntries: async () => {} }));
 vi.mock('../SimilarAnime', () => ({ default: () => null }));
 
 const { default: WatchOrder } = await import('../WatchOrder');
@@ -39,6 +39,16 @@ describe('WatchOrder', () => {
 
     expect(await screen.findByText('Second')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('goes on by itself after a rate limit, and says that it will', async () => {
+    fetchEntry.mockImplementation(loads);
+    fetchEntry.mockRejectedValueOnce(Object.assign(new Error(), { rateLimited: true, waitSeconds: 0.05 }));
+    open();
+
+    expect(await screen.findByText(/will load by itself/)).toBeInTheDocument();
+    expect(await screen.findByText('Second')).toBeInTheDocument();
+    expect(screen.queryByText(/will load by itself/)).not.toBeInTheDocument();
   });
 
   it('says when an entry failed partway, instead of showing the rest as complete', async () => {

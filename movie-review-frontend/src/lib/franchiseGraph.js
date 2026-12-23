@@ -113,10 +113,12 @@ export function classify(entry, relationToSeed) {
  *
  * @param {number} seedId
  * @param {(id:number) => Promise<object>} fetchEntry
- * @param {{maxDepth?:number, maxEntries?:number}} [options]
+ * @param {{maxDepth?:number, maxEntries?:number, prefetch?:(ids:number[]) => Promise<void>}} [options]
+ *   prefetch hears the ids of each level before they are fetched one by one,
+ *   so that a source able to load several at once can
  */
 export async function collectFranchise(seedId, fetchEntry, options = {}) {
-  const { maxDepth = 4, maxEntries = 60 } = options;
+  const { maxDepth = 4, maxEntries = 60, prefetch } = options;
 
   const entries = new Map(); // id -> entry
   const edges = []; // { from, to, type }
@@ -129,6 +131,7 @@ export async function collectFranchise(seedId, fetchEntry, options = {}) {
 
   while (frontier.length && entries.size < maxEntries) {
     const next = [];
+    await prefetch?.(frontier.slice(0, maxEntries - entries.size).map(({ id }) => id));
 
     for (const { id, depth } of frontier) {
       // Checked here as well as in the outer loop: the outer check only runs

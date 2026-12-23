@@ -9,7 +9,9 @@ import userEvent from '@testing-library/user-event';
 
 vi.stubEnv('VITE_API_BASE_URL', 'http://api.test/api');
 
-const anilist = vi.hoisted(() => ({ fetchEntry: vi.fn(), searchAnime: vi.fn() }));
+const anilist = vi.hoisted(() => ({
+  fetchEntry: vi.fn(), searchAnime: vi.fn(), prefetchEntries: async () => {},
+}));
 vi.mock('../../api/anilist', () => anilist);
 
 const { default: HowPage } = await import('../HowPage');

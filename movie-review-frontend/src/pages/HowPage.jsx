@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { fetchEntry, searchAnime } from '../api/anilist';
+import { fetchEntry, prefetchEntries, searchAnime } from '../api/anilist';
 import { readableError, visitorError } from '../api/client';
 import { collectFranchise, watchOrders } from '../lib/franchiseGraph';
 import { drawableFranchise } from '../lib/graphLayout';
+import { waitText, withWaits } from '../lib/waitAndRetry';
 import FranchiseGraph from '../components/FranchiseGraph';
 import './HowPage.css';
 
@@ -50,12 +51,15 @@ export default function HowPage() {
     let current = true;
     setState({ status: 'loading' });
 
-    (async () => {
+    withWaits(async () => {
       const matches = await searchAnime(active.query, 1);
       if (!matches.length) throw visitorError('Nothing matched that title.');
 
       const seed = matches[0];
-      const graph = await collectFranchise(seed.id, fetchEntry, { maxEntries: 18 });
+      const graph = await collectFranchise(seed.id, fetchEntry, {
+        maxEntries: 18,
+        prefetch: prefetchEntries,
+      });
       // Not even the seed loaded: a failed request, which used to be drawn
       // as an empty graph and called ready.
       if (!graph.entries.size) {
@@ -77,7 +81,10 @@ export default function HowPage() {
         fetched: graph.entries.size,
         failed: orders.failed.length,
       });
-    })().catch((error) => {
+    }, {
+      onWait: (waiting) => current && setState({ status: 'loading', waiting }),
+      stillWanted: () => current,
+    }).catch((error) => {
       if (current) setState({ status: 'error', message: readableError(error, 'Could not load this franchise.') });
     });
 
@@ -119,7 +126,13 @@ export default function HowPage() {
         ))}
       </nav>
 
-      {state.status === 'loading' && <p className="how__status">Walking the relation graph…</p>}
+      {state.status === 'loading' && (
+        <p className="how__status" role="status">
+          {state.waiting
+            ? `AniList answers only so many requests a minute. This goes on by itself in ${waitText(state.waiting)}.`
+            : 'Walking the relation graph…'}
+        </p>
+      )}
 
       {state.status === 'error' && (
         <p className="error-text" role="alert">

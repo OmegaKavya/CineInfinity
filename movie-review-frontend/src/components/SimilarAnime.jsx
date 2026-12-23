@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { popularAnime } from '../api/anilist';
 import { similarTo } from '../lib/similarity';
+import { withWaits } from '../lib/waitAndRetry';
 import PosterImage from './PosterImage';
 
 /**
@@ -27,7 +28,9 @@ export default function SimilarAnime({ seed, excludeIds = [], onSelect }) {
 
     // Two pages is a pool of 100, which is enough for the overlap to mean
     // something without making the panel wait on a third round trip.
-    Promise.all([popularAnime(1, 50), popularAnime(2, 50)])
+    withWaits(() => Promise.all([popularAnime(1, 50), popularAnime(2, 50)]), {
+      stillWanted: () => current,
+    })
       .then(([first, second]) => {
         if (!current) return;
         const pool = [...first.results, ...second.results];

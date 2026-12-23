@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { fetchEntry } from '../api/anilist';
+import { fetchEntry, prefetchEntries } from '../api/anilist';
 import { readableError, visitorError } from '../api/client';
 import { collectFranchise, positionReasons, unreleased, watchOrders } from '../lib/franchiseGraph';
 import { drawableFranchise, notOut, releasedLater } from '../lib/graphLayout';
+import { onTabKeys } from '../lib/tabKeys';
+import { waitText, withWaits } from '../lib/waitAndRetry';
 import FranchiseGraph from './FranchiseGraph';
 import PosterImage from './PosterImage';
 import SimilarAnime from './SimilarAnime';
@@ -38,6 +40,8 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
   // Entries whose "why is this here" is open.
   const [explained, setExplained] = useState(() => new Set());
   const [loading, setLoading] = useState(false);
+  // Seconds until a load stopped by a rate limit goes on.
+  const [waiting, setWaiting] = useState(0);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   // The route builds a new `anime` object on every render of the app, so the
@@ -49,12 +53,16 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
 
     let current = true;
     setLoading(true);
+    setWaiting(0);
     setError('');
     setOrders(null);
     setDrawing(null);
     setExplained(new Set());
 
-    collectFranchise(animeId, fetchEntry)
+    withWaits(() => collectFranchise(animeId, fetchEntry, { prefetch: prefetchEntries }), {
+      onWait: (seconds) => current && setWaiting(seconds),
+      stillWanted: () => current,
+    })
       .then((graph) => {
         if (!current) return;
         // Nothing came back, not even the entry asked for: that is a failed
@@ -72,7 +80,9 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         if (current) setError(readableError(err, 'Could not work out the order.'));
       })
       .finally(() => {
-        if (current) setLoading(false);
+        if (!current) return;
+        setLoading(false);
+        setWaiting(0);
       });
 
     return () => {
@@ -152,13 +162,14 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
         <button type="button" onClick={onClose} aria-label="Close watch order">×</button>
       </header>
 
-      <div className="watch-order__tabs" role="tablist">
+      <div className="watch-order__tabs" role="tablist" onKeyDown={onTabKeys}>
         {VIEWS.map((option) => (
           <button
             key={option.id}
             type="button"
             role="tab"
             aria-selected={view === option.id}
+            tabIndex={view === option.id ? 0 : -1}
             className={view === option.id ? 'active' : ''}
             onClick={() => setView(option.id)}
             title={option.hint}
@@ -169,6 +180,13 @@ export default function WatchOrder({ anime, onClose, onSelect }) {
       </div>
 
       <p className="watch-order__hint">{VIEWS.find((v) => v.id === view).hint}</p>
+
+      {loading && waiting > 0 && (
+        <p className="watch-order__note" role="status">
+          This is a long franchise, and AniList answers only so many requests a
+          minute. The rest will load by itself in {waitText(waiting)}.
+        </p>
+      )}
 
       {loading && (
         // Rows shaped like the real ones, so the panel holds its size while

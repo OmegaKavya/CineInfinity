@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { waitText } from '../lib/waitAndRetry';
 
 /**
  * The single place that knows where the backend lives.
@@ -155,6 +156,9 @@ export function readableError(error, fallback = 'Something went wrong.') {
   const { status, data } = error.response;
   if (status === 401 || status === 403) return 'You need to sign in again to do that.';
   if (status === 404) return 'Not found.';
-  if (status === 429) return 'Too many requests. Give it a minute.';
+  if (status === 429) {
+    const wait = data?.retryAfterSeconds ? waitText(data.retryAfterSeconds) : 'a few minutes';
+    return `Too many requests. Try again in ${wait}.`;
+  }
   return data?.message || fallback;
 }

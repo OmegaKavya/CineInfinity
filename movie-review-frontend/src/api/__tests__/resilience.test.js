@@ -116,7 +116,60 @@ describe('fetchEntry', () => {
     const error = await collectFranchise(1, fetchEntry).catch((e) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error.forVisitor).toBe(true);
-    expect(error.message).toMatch(/rate-limiting/);
+    expect(error.message).toMatch(/Too many anime lookups/);
+  });
+});
+
+describe('prefetchEntries', () => {
+  const media = (id) => ({ id, title: { english: `Entry ${id}` }, relations: { edges: [] } });
+  const start = async (post) => {
+    vi.doMock('../client', async (importOriginal) => ({ ...(await importOriginal()), api: { post } }));
+    return import('../anilist');
+  };
+  const operations = (post) => post.mock.calls.map(([, body]) => body.operation);
+
+  it('loads a level in one request, and leaves only what was missing to be asked for singly', async () => {
+    const post = vi.fn(async (_url, { operation, variables }) => ({ data: { data: operation === 'entries'
+      ? { Page: { media: variables.ids.filter((id) => id !== 3).map(media) } }
+      : { Media: null } } }));
+    const { fetchEntry, prefetchEntries } = await start(post);
+
+    await prefetchEntries([1, 2, 3]);
+    expect((await fetchEntry(1)).title).toBe('Entry 1');
+    expect((await fetchEntry(2)).title).toBe('Entry 2');
+    expect(await fetchEntry(3)).toBeNull();
+    expect(operations(post)).toEqual(['entries', 'entry']);
+  });
+
+  it('goes back to single requests with a server that does not know the operation', async () => {
+    const post = vi.fn(async (_url, { operation, variables }) => {
+      if (operation === 'entries') {
+        throw { isAxiosError: true, response: { status: 400, data: { error: 'Unknown operation.' } } };
+      }
+      return { data: { data: { Media: media(variables.id) } } };
+    });
+    const { fetchEntry, prefetchEntries } = await start(post);
+
+    await prefetchEntries([1, 2]);
+    expect((await fetchEntry(1)).title).toBe('Entry 1');
+    await prefetchEntries([2, 3]);
+    expect((await fetchEntry(3)).title).toBe('Entry 3');
+    expect(operations(post)).toEqual(['entries', 'entry', 'entry']);
+  });
+
+  it('passes on how long a refusal asks for, from servers that do and do not say', async () => {
+    const waitFor429 = async (data) => {
+      vi.resetModules();
+      const { prefetchEntries } = await start(vi.fn().mockRejectedValue({ response: { status: 429, data } }));
+      return prefetchEntries([1, 2]).catch((error) => error);
+    };
+    expect(await waitFor429({ error: 'x', retryAfterSeconds: 41 }))
+      .toMatchObject({ rateLimited: true, waitSeconds: 41, message: expect.stringMatching(/about 41 seconds/) });
+    expect(await waitFor429({ error: 'AniList is rate-limiting. Try again shortly.' }))
+      .toMatchObject({ rateLimited: true, waitSeconds: 60 });
+    // The server's own limit, which can last a quarter of an hour.
+    expect(await waitFor429({ error: 'Too many requests. Please try again shortly.' }))
+      .toMatchObject({ rateLimited: true, waitSeconds: null, message: expect.stringMatching(/a few minutes/) });
   });
 });
 
