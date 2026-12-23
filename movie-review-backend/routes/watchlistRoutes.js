@@ -45,7 +45,7 @@ router.post("/", async (req, res) => {
           addedAt: new Date(),
         },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
     ).lean();
 
     res.status(201).json({ item });

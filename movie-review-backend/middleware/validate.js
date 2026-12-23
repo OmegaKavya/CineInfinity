@@ -5,13 +5,14 @@ function requireString(value, field, { max, min = 1 } = {}) {
   return null;
 }
 
+const IMDB_ID = /^tt\d{7,10}$/;
+
 function validateReview(req, res, next) {
   // Undefined when the request was not JSON; that is a 400, not a crash.
   const { movieId, rating, comment } = req.body || {};
   const errors = [];
-  if (movieId !== undefined) {
-    const error = requireString(movieId, "movieId", { max: 64 });
-    if (error) errors.push(error);
+  if (movieId !== undefined && !(typeof movieId === "string" && IMDB_ID.test(movieId))) {
+    errors.push("movieId must look like tt0111161");
   }
   // Number() alone was too generous: it accepted true as 1, [7] and ["7"] as
   // 7, and "0x7" as 7, so a malformed body became a plausible-looking rating
@@ -55,7 +56,7 @@ function validateMovieQuery(req, res, next) {
 // request from the 1,000-a-day quota and caching the miss under that key.
 function validateImdbId(req, res, next) {
   const id = req.query.imdbID;
-  if (typeof id !== "string" || !/^tt\d{7,10}$/.test(id)) {
+  if (typeof id !== "string" || !IMDB_ID.test(id)) {
     return res.status(400).json({ error: "imdbID must look like tt0111161" });
   }
   return next();

@@ -8,7 +8,8 @@
  * wrong field, if the ownership filter failed to scope a query, or if a
  * Mongoose validator rejected something the API had just accepted.
  *
- * Only Firebase is stubbed, because verifying a real token needs Google.
+ * Only Firebase and OMDb are stubbed: a real token needs Google, and a film
+ * lookup would spend a daily allowance.
  */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -18,6 +19,20 @@ const Module = require("node:module");
 const express = require("express");
 const mongoose = require("mongoose");
 const { MongoMemoryServer } = require("mongodb-memory-server");
+const axios = require("axios");
+
+// What OMDb answers, by IMDb id. Set before the routes load, since they take
+// their client from axios.create then. `omdbDown` makes every lookup fail.
+let omdbDown = false;
+const NO_SUCH_FILM = "tt0000404";
+axios.create = () => ({
+  get: async (_url, { params }) => {
+    if (omdbDown) throw new Error("connect ETIMEDOUT");
+    return params.i === NO_SUCH_FILM
+      ? { data: { Response: "False", Error: "Error getting data." } }
+      : { data: { Response: "True", imdbID: params.i, Title: `Film ${params.i}`, Year: "1994", Poster: `https://m.media-amazon.com/${params.i}.jpg` } };
+  },
+});
 
 // ---- stub Firebase before the routes pull it in ----------------------------
 let currentUser = { uid: "user-a", name: "Kavya" };
@@ -48,6 +63,9 @@ Module._load = function patched(request, parent, isMain) {
 
 const reviewRoutes = require("../routes/reviewRoutes");
 const Review = require("../models/review");
+const { ensureOneReviewEach } = require("../lib/reviewIndex");
+const { countDuplicates } = require("../scripts/countDuplicateReviews");
+const films = require("../lib/films");
 Module._load = realLoad;
 
 // ---- harness ---------------------------------------------------------------
@@ -99,8 +117,19 @@ test.after(async () => {
 
 test.beforeEach(async () => {
   currentUser = { uid: "user-a", name: "Kavya" };
+  omdbDown = false;
+  films.cache.clear();
   await Review.deleteMany({});
 });
+
+const as = (uid) => { currentUser = { uid, name: uid }; };
+
+/** Rows put straight in the database, as they were stored under older rules. */
+const store = (...rows) =>
+  Review.collection.insertMany(rows.map((row) => ({
+    movieId: "tt0110357", userId: "user-a", username: "A", rating: 5, comment: "Stored.", createdAt: new Date(), ...row,
+  })));
+const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 
 // ---- tests -----------------------------------------------------------------
 
@@ -148,6 +177,7 @@ test("a listing only returns the film asked for", async () => {
 test("the newest review is listed first", async () => {
   await request("POST", "/api/reviews", { body: newReview({ comment: "First." }) });
   await new Promise((resolve) => setTimeout(resolve, 10));
+  as("user-b");
   await request("POST", "/api/reviews", { body: newReview({ comment: "Second." }) });
 
   const listed = await request("GET", "/api/reviews/tt0110357", { token: null });
@@ -221,14 +251,18 @@ test("deleting my own review removes it", async () => {
   assert.strictEqual(await Review.countDocuments(), 0);
 });
 
-test("a review with no display name falls back to something printable", async () => {
-  currentUser = { uid: "user-c", email: "someone@example.com" };
-  const created = await request("POST", "/api/reviews", { body: newReview() });
-  assert.strictEqual(created.body.review.username, "someone@example.com");
-
-  currentUser = { uid: "user-d" };
-  const anonymous = await request("POST", "/api/reviews", { body: newReview() });
-  assert.strictEqual(anonymous.body.review.username, "Anonymous");
+test("the public name is never an email address, and never too long to save", async () => {
+  const cases = [
+    [{ uid: "user-c", email: "someone@example.com" }, "Anonymous"],
+    [{ uid: "user-d", name: "   " }, "Anonymous"],
+    [{ uid: "user-e", name: "n".repeat(140) }, "n".repeat(100)],
+  ];
+  for (const [user, shown] of cases) {
+    currentUser = user;
+    const created = await request("POST", "/api/reviews", { body: newReview() });
+    assert.strictEqual(created.status, 200, user.uid);
+    assert.strictEqual(created.body.review.username, shown);
+  }
 });
 
 test("a film with no reviews returns an empty list, not an error", async () => {
@@ -246,6 +280,7 @@ test("a film with no reviews returns an empty list, not an error", async () => {
 
 async function seed(count, over = {}) {
   for (let i = 0; i < count; i += 1) {
+    as(`seed-${i}`);
     await request("POST", "/api/reviews", {
       body: newReview({ comment: `Review number ${i}`, ...over }),
     });
@@ -300,17 +335,17 @@ test("the recent feed spans every film, newest first", async () => {
 test("trending ranks by how many people reviewed, not by score", async () => {
   // One perfect score from one person is not a trend.
   await request("POST", "/api/reviews", {
-    body: newReview({ movieId: "tt_quiet", rating: 10, title: "Quiet" }),
+    body: newReview({ movieId: "tt0000011", rating: 10 }),
   });
   for (const uid of ["user-a", "user-b", "user-c"]) {
     currentUser = { uid, name: uid };
     await request("POST", "/api/reviews", {
-      body: newReview({ movieId: "tt_busy", rating: 6, title: "Busy" }),
+      body: newReview({ movieId: "tt0000012", rating: 6 }),
     });
   }
 
   const trending = await request("GET", "/api/reviews/feed/trending", { token: null });
-  assert.strictEqual(trending.body.items[0].movieId, "tt_busy");
+  assert.strictEqual(trending.body.items[0].movieId, "tt0000012");
   assert.strictEqual(trending.body.items[0].reviews, 3);
   assert.strictEqual(trending.body.items[0].average, 6);
 });
@@ -320,7 +355,7 @@ test("search finds words inside what people wrote", async () => {
     body: newReview({ comment: "The practical effects carry it." }),
   });
   await request("POST", "/api/reviews", {
-    body: newReview({ movieId: "tt_other", comment: "Overlong and airless." }),
+    body: newReview({ movieId: "tt0000013", comment: "Overlong and airless." }),
   });
 
   const hits = await request("GET", "/api/reviews/search?q=practical", { token: null });
@@ -345,12 +380,12 @@ test("a one-character search is refused rather than returning everything", async
 test("the signal compares a user against everyone but themselves", async () => {
   currentUser = { uid: "user-a", name: "Kavya" };
   await request("POST", "/api/reviews", {
-    body: newReview({ movieId: "tt_shared", rating: 10, title: "Tenet", year: "2020" }),
+    body: newReview({ movieId: "tt0000014", rating: 10 }),
   });
   for (const uid of ["user-b", "user-c"]) {
     currentUser = { uid, name: uid };
     await request("POST", "/api/reviews", {
-      body: newReview({ movieId: "tt_shared", rating: 6, title: "Tenet", year: "2020" }),
+      body: newReview({ movieId: "tt0000014", rating: 6 }),
     });
   }
 
@@ -380,10 +415,106 @@ test("my reviews returns only mine", async () => {
   assert.strictEqual(mine.body.items[0].comment, "Mine.");
 });
 
-test("a review carries the film's details so a feed needs no upstream call", async () => {
+test("a review carries the film as this server knows it, not as the caller put it", async () => {
   const created = await request("POST", "/api/reviews", {
-    body: newReview({ title: "Pulp Fiction", year: "1994", poster: "https://example.test/p.jpg" }),
+    body: newReview({ title: "Visit evil.example", year: "1066", poster: "https://evil.example/pixel.png" }),
   });
-  assert.strictEqual(created.body.review.title, "Pulp Fiction");
+  assert.strictEqual(created.body.review.title, "Film tt0110357");
   assert.strictEqual(created.body.review.year, "1994");
+  assert.strictEqual(created.body.review.poster, "https://m.media-amazon.com/tt0110357.jpg");
+});
+
+test("something that names no film cannot be reviewed", async () => {
+  for (const movieId of ["not a film", "tt1", "../you", { $gt: "" }, NO_SUCH_FILM]) {
+    const result = await request("POST", "/api/reviews", { body: newReview({ movieId }) });
+    assert.strictEqual(result.status, 400, JSON.stringify(movieId));
+  }
+  assert.strictEqual(await Review.countDocuments(), 0);
+});
+
+test("a review is still taken while OMDb is down, and named once the film is known", async () => {
+  omdbDown = true;
+  const created = await request("POST", "/api/reviews", { body: newReview({ title: "Unchecked" }) });
+  assert.strictEqual(created.status, 200);
+  assert.strictEqual(created.body.review.title, undefined);
+
+  omdbDown = false;
+  await films.filmById("tt0110357", "127.0.0.1");
+  const trending = await request("GET", "/api/reviews/feed/trending", { token: null });
+  assert.strictEqual(trending.body.items[0].title, "Film tt0110357");
+});
+
+test("a second review of a film is refused, and says which one to edit", async () => {
+  const first = await request("POST", "/api/reviews", { body: newReview() });
+  const second = await request("POST", "/api/reviews", { body: newReview({ rating: 1 }) });
+  assert.strictEqual(second.status, 409);
+  assert.strictEqual(second.body.code, "ALREADY_REVIEWED");
+  assert.strictEqual(second.body.review._id, first.body.review._id);
+  assert.strictEqual(await Review.countDocuments(), 1);
+});
+
+test("with duplicates stored each person counts once, by what they last said", async () => {
+  await store(
+    { rating: 10, createdAt: daysAgo(3) },
+    { rating: 10, createdAt: daysAgo(2) },
+    { rating: 4, createdAt: daysAgo(1) },
+    { userId: "user-b", rating: 8, createdAt: daysAgo(2) }
+  );
+
+  const film = await request("GET", "/api/reviews/tt0110357", { token: null });
+  assert.strictEqual(film.body.average, 6);
+
+  const trending = await request("GET", "/api/reviews/feed/trending", { token: null });
+  assert.strictEqual(trending.body.items[0].reviews, 2);
+  assert.strictEqual(trending.body.items[0].average, 6);
+
+  const signal = await request("GET", "/api/reviews/me/signal");
+  assert.strictEqual(signal.body.total, 1);
+  assert.strictEqual(signal.body.comparedOn, 1);
+  assert.strictEqual(signal.body.bias, -4);
+});
+
+test("trending names a film by its newest review that has a title, inside the window", async () => {
+  await store(
+    { userId: "a", title: "Older title", createdAt: daysAgo(9) },
+    { userId: "b", title: "Newer title", createdAt: daysAgo(5) },
+    { userId: "c", createdAt: daysAgo(1) },
+    { userId: "d", movieId: "tt0000015", title: "Too long ago", createdAt: daysAgo(91) }
+  );
+  const trending = await request("GET", "/api/reviews/feed/trending", { token: null });
+  assert.deepStrictEqual(trending.body.items.map((film) => film.title), ["Newer title"]);
+
+  await films.filmById("tt0110357", "127.0.0.1");
+  const known = await request("GET", "/api/reviews/feed/trending", { token: null });
+  assert.strictEqual(known.body.items[0].title, "Film tt0110357", "a stored title outranked the film's own");
+});
+
+test("an id no review could have is a 404, not a fault here", async () => {
+  for (const [method, body] of [["PUT", { rating: 5, comment: "x" }], ["DELETE", undefined]]) {
+    assert.strictEqual((await request(method, "/api/reviews/abc", { body })).status, 404, method);
+  }
+});
+
+// Last, because an index once built stays for the tests after it.
+test("duplicates cost the one-review index, not the server; without them it holds", async () => {
+  const realConsoleError = console.error;
+  const logged = [];
+  console.error = (line) => logged.push(line);
+  try {
+    await store({}, {}, { userId: "user-b", username: "b@example.com" });
+    assert.strictEqual(await ensureOneReviewEach(), false);
+    assert.match(logged[0], /countDuplicateReviews/);
+    const counted = await countDuplicates(Review.collection);
+    assert.deepStrictEqual(counted, { total: 3, groups: [{ movieId: "tt0110357", count: 2 }], extra: 1, emailNames: 1 });
+
+    await Review.deleteMany({});
+    assert.strictEqual(await ensureOneReviewEach(), true);
+  } finally {
+    console.error = realConsoleError;
+  }
+
+  // Sent together, both can pass the check before either is stored.
+  const both = await Promise.all([1, 2, 3].map(() => request("POST", "/api/reviews", { body: newReview() })));
+  assert.deepStrictEqual(both.map((r) => r.status).sort(), [200, 409, 409]);
+  assert.strictEqual(await Review.countDocuments(), 1);
 });

@@ -12,6 +12,7 @@ const watchlistRoutes = require("./routes/watchlistRoutes");
 const createAnilistRouter = require("./routes/anilistRoutes");
 const { createCache } = require("./lib/cache");
 const { connectMongo } = require("./lib/connectMongo");
+const { ensureOneReviewEach } = require("./lib/reviewIndex");
 const { authError } = require("./config/firebase");
 
 const app = express();
@@ -168,7 +169,8 @@ if (!process.env.MONGO_URI) {
       "search are unaffected."
   );
 } else {
-  connectMongo(() => mongoose.connect(process.env.MONGO_URI));
+  connectMongo(() => mongoose.connect(process.env.MONGO_URI))
+    .then((connected) => connected && ensureOneReviewEach());
 }
 
 // Start Server
