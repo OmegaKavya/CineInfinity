@@ -1,69 +1,36 @@
 const express = require("express");
 const axios = require("axios");
 const { validateMovieQuery, validateImdbId } = require("../middleware/validate");
-const { createCache } = require("../lib/cache");
+const { TTL, cache, askOmdb, filmById } = require("../lib/films");
 const { UPSTREAM_UNAVAILABLE } = require("../lib/upstream");
 
 const router = express.Router();
 
-// Fetch movie details from OMDB API
-const omdb = axios.create({ baseURL: "https://www.omdbapi.com/", timeout: 8000, maxRedirects: 0 });
 const tmdb = axios.create({ baseURL: "https://api.themoviedb.org/3", timeout: 8000, maxRedirects: 0 });
-
-// Upstream responses are cached because the free OMDb tier allows 1,000
-// requests a day and every home page load costs two TMDb calls on its own.
-// Film details are effectively immutable, so they are held far longer than a
-// popularity list, which moves over hours.
-const TTL = {
-  details: 24 * 60 * 60 * 1000,
-  search: 60 * 60 * 1000,
-  discover: 30 * 60 * 1000,
-};
-
-const cache = createCache({ max: 1000, ttlMs: TTL.search });
 
 /** Exposed so /health can report whether the cache is doing its job. */
 router.cacheStats = () => cache.stats();
-
-// OMDb answers "no such film" as HTTP 200 with Response "False", and its
-// failures ("Request limit reached!", "Invalid API key!") use the same body.
-// Only these errors are a real absence; checked against OMDb, "Error getting
-// data." is its answer for a well-formed IMDb id it does not know. Any other
-// is thrown here, inside cache.wrap, which never caches a failure, so a spent
-// quota is not served as "not found" for the next day.
-const OMDB_ABSENT = new Set([
-  "Movie not found!",
-  "Incorrect IMDb ID.",
-  "Error getting data.",
-  "Too many results.",
-]);
-
-async function askOmdb(params) {
-  const response = await omdb.get("/", { params: { ...params, apikey: process.env.OMDB_API_KEY } });
-  if (response.data.Response === "False" && !OMDB_ABSENT.has(response.data.Error)) {
-    throw new Error(`OMDb answered "${response.data.Error}"`);
-  }
-  return response;
-}
 
 // The cause goes to the log, not the response, and the tag stops the frontend
 // taking a failed film database for a sleeping server (lib/upstream.js).
 const UPSTREAM_FAILURE = { error: "Could not reach the film database.", code: UPSTREAM_UNAVAILABLE };
 
 function upstreamFailed(res, what, error) {
+  if (error.overBudget) {
+    return res.status(429).set("Retry-After", String(error.retryAfterSeconds)).json({
+      error: "Too many film lookups from this address today.",
+      retryAfterSeconds: error.retryAfterSeconds,
+    });
+  }
   console.error(`${what} failed:`, error.message);
   return res.status(502).json(UPSTREAM_FAILURE);
 }
 
 router.get("/omdb/details", validateImdbId, async (req, res) => {
   try {
-    const response = await cache.wrap(
-      `omdb:details:${req.query.imdbID}`,
-      () => askOmdb({ i: req.query.imdbID }),
-      TTL.details
-    );
-    if (response.data.Response === "False") return res.status(404).json({ error: "Movie not found" });
-    return res.json(response.data);
+    const film = await filmById(req.query.imdbID, req.ip);
+    if (!film) return res.status(404).json({ error: "Movie not found" });
+    return res.json(film);
   } catch (error) {
     return upstreamFailed(res, "OMDb details request", error);
   }
@@ -79,7 +46,7 @@ router.get("/omdb/search", validateMovieQuery, async (req, res) => {
     const { query } = req.query;
     const response = await cache.wrap(
       `omdb:search:${query.toLowerCase()}`,
-      () => askOmdb({ s: query }),
+      () => askOmdb({ s: query }, req.ip),
       TTL.search
     );
     
@@ -128,15 +95,9 @@ router.get("/resolve/tmdb/:tmdbId", async (req, res) => {
       return res.status(404).json({ error: "No IMDb id for that film", code: "NO_IMDB_ID" });
     }
 
-    const response = await cache.wrap(
-      `omdb:details:${ids.imdb_id}`,
-      () => askOmdb({ i: ids.imdb_id }),
-      TTL.details
-    );
-    if (response.data.Response === "False") {
-      return res.status(404).json({ error: "Movie not found", code: "NOT_IN_OMDB" });
-    }
-    return res.json(response.data);
+    const film = await filmById(ids.imdb_id, req.ip);
+    if (!film) return res.status(404).json({ error: "Movie not found", code: "NOT_IN_OMDB" });
+    return res.json(film);
   } catch (error) {
     return upstreamFailed(res, "TMDb id resolution", error);
   }
@@ -175,7 +136,7 @@ router.get("/omdb/:title", validateMovieQuery, async (req, res) => {
     const lookup = (params) =>
       cache.wrap(
         `omdb:title:${title.toLowerCase()}:${params.y || ""}`,
-        () => askOmdb({ t: title, ...params }),
+        () => askOmdb({ t: title, ...params }, req.ip),
         TTL.details
       );
 
@@ -231,7 +192,7 @@ router.get("/search", validateMovieQuery, async (req, res) => {
     // route and /omdb/search share one OMDb budget instead of each spending it.
     const key = query.toLowerCase();
     const [omdbResult, tmdbResult] = await Promise.allSettled([
-      cache.wrap(`omdb:search:${key}`, () => askOmdb({ s: query }), TTL.search),
+      cache.wrap(`omdb:search:${key}`, () => askOmdb({ s: query }, req.ip), TTL.search),
       cache.wrap(
         `tmdb:search:${key}`,
         () => tmdb.get("/search/movie", { params: { query, api_key: process.env.TMDB_API_KEY } }),
@@ -291,7 +252,9 @@ const CATALOGUES = {
 };
 
 router.get("/discover/:catalogue", async (req, res) => {
-  const preset = CATALOGUES[String(req.params.catalogue).toLowerCase()];
+  const name = req.params.catalogue.toLowerCase();
+  // Own keys only: "constructor" is a property of every object.
+  const preset = Object.hasOwn(CATALOGUES, name) ? CATALOGUES[name] : undefined;
   if (!preset) {
     return res.status(400).json({
       error: `Unknown catalogue. Choose one of: ${Object.keys(CATALOGUES).join(", ")}.`,
@@ -302,7 +265,7 @@ router.get("/discover/:catalogue", async (req, res) => {
 
   try {
     const response = await cache.wrap(
-      `tmdb:discover:${String(req.params.catalogue).toLowerCase()}:${page}`,
+      `tmdb:discover:${name}:${page}`,
       () =>
         tmdb.get("/discover/movie", {
           params: {

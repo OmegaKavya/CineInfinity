@@ -196,3 +196,18 @@ for (const path of [
     assert.doesNotMatch(JSON.stringify(body), /ECONNREFUSED/);
   });
 }
+
+test("one caller cannot spend the whole daily film allowance, and held answers stay free", async () => {
+  upstream = async (_url, { params }) => ({ data: { Response: "True", Search: [], q: params.s } });
+  const { spendLookup, CALLER_DAILY_LOOKUPS } = require("../lib/films");
+  const ip = "::ffff:127.0.0.1";
+  assert.strictEqual((await fetch(`${base}/api/movies/omdb/search?query=held`)).status, 200);
+  while (await spendLookup(ip).then(() => true, () => false));
+
+  const res = await fetch(`${base}/api/movies/omdb/search?query=new`);
+  assert.strictEqual(res.status, 429);
+  assert.ok((await res.json()).retryAfterSeconds > 0);
+  assert.strictEqual((await fetch(`${base}/api/movies/omdb/search?query=held`)).status, 200);
+  assert.ok(CALLER_DAILY_LOOKUPS < 1000);
+  await assert.doesNotReject(spendLookup("203.0.113.9"), "another caller was refused too");
+});
