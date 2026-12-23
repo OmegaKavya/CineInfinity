@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Signature from './components/Signature';
 import AuthError from './components/AuthError';
@@ -38,7 +38,8 @@ export default function App() {
   const navigate = useNavigate();
   // The navbar never unmounts, so a lookup still pending when the visitor
   // moves to another page has to be retired here or it would pull them back.
-  const { key: visit } = useLocation();
+  const { key: visit, pathname } = useLocation();
+  const arrivedBy = useNavigationType();
   const search = useMovieSearch({ onFound: (imdbID) => navigate(`/film/${imdbID}`) });
   const { clearError } = search;
   useEffect(() => {
@@ -48,6 +49,14 @@ export default function App() {
     // Only a change of page: clearError is a new function on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visit]);
+
+  // Another page starts at its top. Back and Forward are left to the browser,
+  // which returns to where the visitor was.
+  useEffect(() => {
+    if (arrivedBy !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' });
+    // Only a change of page, not the way it was reached.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   // Firebase reports null before it has restored a session. Rendering the
   // signed-out view during that window flashed the login state on every load

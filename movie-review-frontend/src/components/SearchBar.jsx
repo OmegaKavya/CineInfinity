@@ -48,6 +48,8 @@ export default function SearchBar({ search, className = '', placeholder = '🔍 
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={className}
         placeholder={placeholder}
+        // The longest title the server will look up.
+        maxLength={150}
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={onKeyDown}

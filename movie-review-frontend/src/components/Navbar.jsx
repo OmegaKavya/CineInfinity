@@ -17,6 +17,7 @@ export default function Navbar({ search }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef(null);
+  const menuButtonRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 50);
@@ -29,7 +30,11 @@ export default function Navbar({ search }) {
     const onPointerDown = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false);
     };
-    const onKeyDown = (event) => event.key === 'Escape' && setMenuOpen(false);
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
 
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -74,18 +79,30 @@ export default function Navbar({ search }) {
         <div className="profile-container" ref={menuRef}>
           {user ? (
             <>
-              <img
-                src={user.photoURL}
-                alt={user.displayName ? `${user.displayName}'s account menu` : 'Account menu'}
-                className="profile-pic"
+              <button
+                type="button"
+                ref={menuButtonRef}
+                className="profile-button"
+                aria-expanded={menuOpen}
+                aria-label={user.displayName ? `${user.displayName}'s account menu` : 'Account menu'}
                 onClick={() => setMenuOpen((open) => !open)}
-              />
+              >
+                <img src={user.photoURL} alt="" className="profile-pic" />
+              </button>
               {menuOpen && (
-                <div className="dropdown-menu" role="menu">
-                  <Link role="menuitem" to="/you" onClick={() => setMenuOpen(false)}>
+                <div className="dropdown-menu">
+                  <Link to="/you" onClick={() => setMenuOpen(false)}>
                     Your signal
                   </Link>
-                  <button role="menuitem" onClick={signOut}>Log out</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      signOut();
+                    }}
+                  >
+                    Log out
+                  </button>
                 </div>
               )}
             </>

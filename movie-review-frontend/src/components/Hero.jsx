@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { heroImages } from '../data/heroImages';
+import { onTabKeys } from '../lib/tabKeys';
 import SearchBar from './SearchBar';
 
 /**
@@ -9,18 +10,34 @@ import SearchBar from './SearchBar';
  * behind a login card that nobody could get past. The backdrops are the best
  * images in the product, so they lead.
  *
- * The timer pauses when the tab is hidden, and reduced-motion holds on the
+ * The timer pauses when the tab is hidden, while the pointer or the focus is
+ * inside, and for good once a film has been chosen. Reduced-motion holds on the
  * first frame, because a full-bleed auto-advancing slideshow is exactly the
  * motion that setting exists to stop. The slide titles are announced in the
  * caption rather than being decoration nobody can read.
  */
 export default function Hero({ search, signedIn, onSignIn, intervalMs = 6000 }) {
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [chosen, setChosen] = useState(false);
+  const [reduced] = useState(
+    () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+  const still = reduced || chosen || heroImages.length < 2;
+  const paused = still || hovered || focused;
+
+  // Which backdrops have been asked for. All of them at once held up the first,
+  // so each is loaded one turn ahead, or when its marker is about to be used.
+  const [asked, setAsked] = useState(() => new Set([0]));
+  const ask = (i) => setAsked((set) => (set.has(i) ? set : new Set(set).add(i)));
+  useEffect(() => {
+    ask(index);
+    if (!still) ask((index + 1) % heroImages.length);
+  }, [index, still]);
 
   useEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || paused || heroImages.length < 2) return undefined;
+    if (paused) return undefined;
 
     let timer = null;
     const start = () => {
@@ -46,15 +63,17 @@ export default function Hero({ search, signedIn, onSignIn, intervalMs = 6000 }) 
   return (
     <header
       className="hero"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     >
       <div className="hero-stage" aria-hidden="true">
         {heroImages.map((image, i) => (
           <div
             key={image.url}
             className={`hero-slide${i === index ? ' is-active' : ''}`}
-            style={{ backgroundImage: `url(${image.url})` }}
+            style={asked.has(i) ? { backgroundImage: `url(${image.url})` } : undefined}
           />
         ))}
       </div>
@@ -104,16 +123,21 @@ export default function Hero({ search, signedIn, onSignIn, intervalMs = 6000 }) 
           {current.title}
           {current.year && <span className="hero-year">{current.year}</span>}
         </span>
-        <div className="hero-dots" role="tablist" aria-label="Featured films">
+        <div className="hero-dots" role="tablist" aria-label="Featured films" onKeyDown={onTabKeys}>
           {heroImages.map((image, i) => (
             <button
               key={image.url}
               type="button"
               role="tab"
               aria-selected={i === index}
+              tabIndex={i === index ? 0 : -1}
               aria-label={image.title}
               className={`hero-dot${i === index ? ' is-active' : ''}`}
-              onClick={() => setIndex(i)}
+              onMouseEnter={() => ask(i)}
+              onClick={() => {
+                setChosen(true);
+                setIndex(i);
+              }}
             />
           ))}
         </div>

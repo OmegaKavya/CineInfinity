@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { render, screen, cleanup, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../../data/heroImages', () => ({
@@ -47,6 +47,27 @@ describe('Hero', () => {
     expect(active.style.backgroundImage).toContain('/c.jpg');
     expect(screen.getByText('Tenet')).toBeInTheDocument();
     expect(screen.getByText('2020')).toBeInTheDocument();
+  });
+
+  it('asks for the backdrop on show and the next one, not all of them', () => {
+    const { container } = render(<Hero search={search} signedIn={false} onSignIn={vi.fn()} />);
+    const asked = [...container.querySelectorAll('.hero-slide')].map((s) => s.style.backgroundImage !== '');
+    expect(asked).toEqual([true, true, false]);
+  });
+
+  it('advances by itself until a film is chosen, and then holds it', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Hero search={search} signedIn={false} onSignIn={vi.fn()} />);
+      act(() => { vi.advanceTimersByTime(6100); });
+      expect(screen.getByText('Interstellar')).toBeInTheDocument();
+
+      act(() => { screen.getByRole('tab', { name: 'Tenet' }).click(); });
+      act(() => { vi.advanceTimersByTime(7000); });
+      expect(screen.getByText('Tenet')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('marks exactly one position as selected', () => {

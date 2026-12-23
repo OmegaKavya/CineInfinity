@@ -42,6 +42,35 @@ afterEach(() => {
   cleanup();
 });
 
+describe('a film whose title the server reserves', () => {
+  it('is found through the search, by its exact name and year', async () => {
+    api.get.mockResolvedValue({ data: { Search: [
+      hit('tt0000001', 'Searching', '2018'), hit('tt0000002', 'Search', '2014'), hit('tt0000003', 'Search', '2020'),
+    ] } });
+    const onFound = vi.fn();
+    const { result } = renderHook(() => useMovieSearch({ onFound }));
+    act(() => result.current.onQueryChange('Search'));
+    await act(async () => { await result.current.searchByTitle(); });
+    expect(onFound).toHaveBeenCalledWith('tt0000002');
+
+    let film;
+    await act(async () => { film = await result.current.resolveByTitle('Search', '2020'); });
+    expect(film.imdbID).toBe('tt0000003');
+    expect(api.get.mock.calls.every(([url]) => url === '/movies/omdb/search')).toBe(true);
+  });
+});
+
+describe('Enter while an input method is composing', () => {
+  it('belongs to the input method', () => {
+    const { result } = renderHook(() => useMovieSearch());
+    act(() => result.current.onQueryChange('dune'));
+    const press = (extra) => act(() => result.current.onKeyDown({ key: 'Enter', preventDefault() {}, ...extra }));
+    press({ nativeEvent: { isComposing: true } });
+    press({ keyCode: 229 });
+    expect(api.get).not.toHaveBeenCalled();
+  });
+});
+
 describe('suggestions', () => {
   it('waits for a pause before asking the API', async () => {
     api.get.mockResolvedValue({ data: { Search: [hit('tt1', 'Batman', '1989')] } });

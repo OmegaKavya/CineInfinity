@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, readableError } from '../api/client';
+import { getAwake } from '../api/awake';
 import { useDebounce } from './useDebounce';
 
 const notInDatabase = (title) => `Could not find "${title}" in the review database.`;
@@ -28,6 +29,24 @@ function mayGuessByTitle(error) {
   if (error?.response?.status !== 404) return false;
   const { data } = error.response;
   return data?.code === 'NO_IMDB_ID' || typeof data === 'string';
+}
+
+// Words the server's title address reserves for its other lookups, so a film
+// of that name is found through the search instead.
+const RESERVED = /^(search|details)$/i;
+
+/** The film with this title, as `{ data }` holding at least Title and imdbID. */
+async function lookUpTitle(title, year) {
+  if (!RESERVED.test(title)) {
+    return api.get(`/movies/omdb/${encodeURIComponent(title)}`, {
+      params: year ? { year } : undefined,
+    });
+  }
+  const { data } = await api.get('/movies/omdb/search', { params: { query: title } });
+  const same = (data?.Search || []).filter(
+    (film) => film.Title.toLowerCase() === title.toLowerCase()
+  );
+  return { data: year ? same.find((film) => film.Year.startsWith(year)) : same[0] };
 }
 
 /**
@@ -145,7 +164,7 @@ export function useMovieSearch({ onFound } = {}) {
     setSearching(true);
     setError('');
     try {
-      const { data } = await api.get('/movies/omdb/details', {
+      const { data } = await getAwake('/movies/omdb/details', {
         params: { imdbID },
       });
       setMovie(data);
@@ -191,7 +210,7 @@ export function useMovieSearch({ onFound } = {}) {
     setActiveIndex(-1);
     setSearching(true);
     try {
-      const { data } = await api.get(`/movies/omdb/${encodeURIComponent(trimmed)}`);
+      const { data } = await lookUpTitle(trimmed);
       if (!lookup.wins()) return;
       clearBox();
       if (data?.imdbID) {
@@ -256,9 +275,7 @@ export function useMovieSearch({ onFound } = {}) {
             if (!lookup.wins()) return null;
           }
         }
-        const { data } = await api.get(`/movies/omdb/${encodeURIComponent(title)}`, {
-          params: year ? { year } : undefined,
-        });
+        const { data } = await lookUpTitle(title, year);
         return data?.Title ? found(data) : fail(notInDatabase(title));
       } catch (err) {
         return fail(
@@ -284,6 +301,9 @@ export function useMovieSearch({ onFound } = {}) {
   /** Arrow keys move through suggestions; Enter opens; Escape dismisses. */
   const onKeyDown = useCallback(
     (event) => {
+      // While composing, these keys belong to the input method. Safari reports
+      // the key that ends a composition only through keyCode 229.
+      if (event.nativeEvent?.isComposing || event.keyCode === 229) return;
       switch (event.key) {
         case 'ArrowDown':
           event.preventDefault();
