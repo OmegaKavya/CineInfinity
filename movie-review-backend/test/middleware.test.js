@@ -63,3 +63,22 @@ test("a non-JSON review body is a 400, not a crash", async () => {
   validateNewReview({ body: undefined }, res, () => assert.fail("next() called"));
   assert.strictEqual(status, 400);
 });
+
+test("what a caller got wrong is a 4xx, not a fault here", async () => {
+  const post = (body) => fetch(`${base}/api/auth/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body,
+  });
+  assert.strictEqual((await fetch(`${base}/api/reviews/%E0%A4%A`)).status, 400);
+  assert.strictEqual((await post("{")).status, 400);
+  assert.strictEqual((await post(JSON.stringify({ token: "x".repeat(101 * 1024) }))).status, 413);
+});
+
+test("a name every object inherits is not a catalogue", async () => {
+  assert.strictEqual((await fetch(`${base}/api/movies/discover/constructor`)).status, 400);
+});
+
+test("a page served from someone's own machine cannot call the live API", async () => {
+  const res = await fetch(`${base}/`, { headers: { Origin: "http://localhost:5173.evil.example" } });
+  assert.strictEqual(res.status, 403);
+  assert.strictEqual((await fetch(`${base}/`, { headers: { Origin: "http://localhost:9999" } })).status, 403);
+});

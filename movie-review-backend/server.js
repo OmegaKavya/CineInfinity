@@ -146,6 +146,11 @@ app.use((err, _req, res, _next) => {
   if (err.corsRejected) {
     return res.status(403).json({ error: "Origin is not allowed" });
   }
+  // Express and its body parser tag what the caller got wrong with a 4xx.
+  if (err.status === 413) return res.status(413).json({ error: "That request is too large" });
+  if (err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: "That request could not be read" });
+  }
   console.error("Unhandled request error", err);
   return res.status(500).json({ error: "Internal server error" });
 });

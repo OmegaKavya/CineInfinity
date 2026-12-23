@@ -16,7 +16,7 @@ router.post("/login", async (req, res) => {
     });
   }
 
-  const { token } = req.body;
+  const { token } = req.body || {};
   try {
     // checkRevoked, matching middleware/auth.js. Without it a token revoked
     // in Firebase still decodes here until it expires, so a signed-out or
