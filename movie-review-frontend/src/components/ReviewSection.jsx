@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../hooks/useReviews';
+import ShowMore from './ShowMore';
 
 const BLANK = { rating: 7, comment: '' };
 
@@ -24,24 +25,36 @@ const BLANK = { rating: 7, comment: '' };
 export default function ReviewSection({ movieId, film }) {
   const { user } = useAuth();
   const {
-    reviews, loading, loadingMore, error, add, edit, remove, isMine,
-    loadMore, total, average, hasMore,
+    reviews, loading, loadingMore, error, loadError, reload, add, edit, remove, isMine,
+    loadMore, total, average, hasMore, clearError,
   } = useReviews(movieId, film);
 
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState(BLANK);
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState(BLANK);
+  // The review whose Delete was pressed, until that is confirmed or dropped.
+  const [deletingId, setDeletingId] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  const alreadyReviewed = reviews.some(isMine);
+
+  const openEditor = (reviewId, { rating, comment }) => {
+    setDeletingId(null);
+    setEditingId(reviewId);
+    setEditDraft({ rating, comment });
+  };
 
   const submit = async () => {
     setBusy(true);
-    const ok = await add({ rating: Number(draft.rating), comment: draft.comment });
+    const result = await add({ rating: Number(draft.rating), comment: draft.comment });
     setBusy(false);
-    if (ok) {
-      setDraft(BLANK);
-      setComposing(false);
-    }
+    if (!result) return;
+    // An earlier review came back, so what was just typed becomes an edit of
+    // it rather than being lost.
+    if (result !== true) openEditor(result._id, draft);
+    setDraft(BLANK);
+    setComposing(false);
   };
 
   const saveEdit = async (reviewId) => {
@@ -52,6 +65,13 @@ export default function ReviewSection({ movieId, film }) {
     });
     setBusy(false);
     if (ok) setEditingId(null);
+  };
+
+  const confirmDelete = async (reviewId) => {
+    setBusy(true);
+    await remove(reviewId);
+    setBusy(false);
+    setDeletingId(null);
   };
 
   return (
@@ -71,17 +91,33 @@ export default function ReviewSection({ movieId, film }) {
 
       {error && <p className="error-text" role="alert">{error}</p>}
 
-      {user ? (
+      {loadError && (
+        <p className="error-text" role="alert">
+          {loadError}{' '}
+          <button type="button" className="catalogue__reset" onClick={reload}>
+            Try again
+          </button>
+        </p>
+      )}
+
+      {user && alreadyReviewed && !composing && (
+        <p className="reviews-own">You have reviewed this film. You can change what you wrote below.</p>
+      )}
+
+      {user && (composing || !alreadyReviewed) && (
         <button
           type="button"
           className="add-review-button"
-          onClick={() => setComposing((open) => !open)}
+          onClick={() => {
+            clearError();
+            setComposing((open) => !open);
+          }}
         >
           {composing ? 'Cancel' : 'Add a review'}
         </button>
-      ) : (
-        <p>Sign in to leave a review.</p>
       )}
+
+      {!user && <p>Sign in to leave a review.</p>}
 
       {composing && (
         <div className="review-form">
@@ -110,7 +146,7 @@ export default function ReviewSection({ movieId, film }) {
 
       {loading && <p>Loading reviews…</p>}
 
-      {!loading && reviews.length === 0 && <p>No reviews yet. Be the first.</p>}
+      {!loading && !loadError && !total && reviews.length === 0 && <p>No reviews yet. Be the first.</p>}
 
       {reviews.map((review) => (
         <article key={review._id} className="review-item">
@@ -135,7 +171,15 @@ export default function ReviewSection({ movieId, film }) {
               <button type="button" onClick={() => saveEdit(review._id)} disabled={busy}>
                 {busy ? 'Saving…' : 'Save'}
               </button>
-              <button type="button" onClick={() => setEditingId(null)}>Cancel</button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearError();
+                  setEditingId(null);
+                }}
+              >
+                Cancel
+              </button>
             </div>
           ) : (
             <>
@@ -154,16 +198,26 @@ export default function ReviewSection({ movieId, film }) {
 
               {isMine(review) && (
                 <div className="review-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(review._id);
-                      setEditDraft({ rating: review.rating, comment: review.comment });
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button type="button" onClick={() => remove(review._id)}>Delete</button>
+                  {deletingId === review._id ? (
+                    <>
+                      {/* On a line of its own, so that the second click of a
+                          double click lands here and not on the button. */}
+                      <p className="review-actions__question">Delete this review?</p>
+                      <button type="button" onClick={() => confirmDelete(review._id)} disabled={busy}>
+                        {busy ? 'Deleting…' : 'Delete for good'}
+                      </button>
+                      {/* Takes the focus the pressed button left behind, on
+                          the choice that loses nothing. */}
+                      <button type="button" autoFocus onClick={() => setDeletingId(null)} disabled={busy}>
+                        Keep it
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => openEditor(review._id, review)}>Edit</button>
+                      <button type="button" onClick={() => setDeletingId(review._id)}>Delete</button>
+                    </>
+                  )}
                 </div>
               )}
             </>
@@ -171,16 +225,7 @@ export default function ReviewSection({ movieId, film }) {
         </article>
       ))}
 
-      {hasMore && (
-        <button
-          type="button"
-          className="reviews-more"
-          onClick={loadMore}
-          disabled={loadingMore}
-        >
-          {loadingMore ? 'Loading…' : `Show more (${total - reviews.length} left)`}
-        </button>
-      )}
+      <ShowMore list={{ items: reviews, total, hasMore, loadMore, loadingMore }} />
     </section>
   );
 }

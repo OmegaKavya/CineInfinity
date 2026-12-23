@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, readableError } from '../api/client';
+import { readableError } from '../api/client';
+import { getAwake } from '../api/awake';
 import PosterImage from './PosterImage';
 
 /**
@@ -17,8 +18,7 @@ export default function Trending() {
 
   useEffect(() => {
     let current = true;
-    api
-      .get('/reviews/feed/trending', { params: { limit: 12 } })
+    getAwake('/reviews/feed/trending', { params: { limit: 12 } })
       .then(({ data }) => current && setState({ items: data.items, loading: false, error: '' }))
       .catch((err) =>
         current && setState({ items: [], loading: false, error: readableError(err, '') })

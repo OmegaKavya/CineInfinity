@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api, authHeaders, readableError } from '../api/client';
+import { useEffect, useState } from 'react';
+import { authHeaders, readableError } from '../api/client';
+import { getAwake } from '../api/awake';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -15,26 +16,30 @@ export function useSignal() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    if (!user) {
-      setSignal(null);
-      return;
-    }
+  useEffect(() => {
+    // Another account's profile must not outlive the switch, whether the new
+    // one is slow to load or fails to.
+    setSignal(null);
+    setError('');
+    if (!user) return undefined;
+
+    let current = true;
     setLoading(true);
-    try {
-      const { data } = await api.get('/reviews/me/signal', await authHeaders(user));
-      setSignal(data);
-      setError('');
-    } catch (err) {
-      setError(readableError(err, 'Could not build your signal.'));
-    } finally {
-      setLoading(false);
-    }
+    (async () => {
+      try {
+        const { data } = await getAwake('/reviews/me/signal', await authHeaders(user));
+        if (current) setSignal(data);
+      } catch (err) {
+        if (current) setError(readableError(err, 'Could not build your signal.'));
+      } finally {
+        if (current) setLoading(false);
+      }
+    })();
+
+    return () => {
+      current = false;
+    };
   }, [user]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  return { signal, loading, error, reload: load };
+  return { signal, loading, error };
 }

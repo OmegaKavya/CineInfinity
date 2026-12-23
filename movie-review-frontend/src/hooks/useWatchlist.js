@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, authHeaders, readableError } from '../api/client';
+import { getAwake } from '../api/awake';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -14,22 +15,28 @@ export function useWatchlist() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  // The last save or removal that failed, so that it is reported beside the
+  // film it was for and nowhere else.
+  const [failure, setFailure] = useState({ movieId: null, message: '' });
   // Which ids have a request in flight, so a card can show its own pending
   // state without every other card going grey.
   const [pending, setPending] = useState(() => new Set());
 
   useEffect(() => {
-    if (!user) {
-      setItems([]);
-      return undefined;
-    }
+    // Emptied before the next account's list arrives, not when it does: if
+    // that load fails, the last account's films must not be left on screen.
+    setItems([]);
+    setError('');
+    setFailure({ movieId: null, message: '' });
+    if (!user) return undefined;
 
     let current = true;
     setLoading(true);
 
     (async () => {
       try {
-        const { data } = await api.get('/watchlist', await authHeaders(user));
+        const { data } = await getAwake('/watchlist', await authHeaders(user));
         if (current) setItems(data.items || []);
       } catch (err) {
         if (current) setError(readableError(err, 'Could not load your watchlist.'));
@@ -41,7 +48,7 @@ export function useWatchlist() {
     return () => {
       current = false;
     };
-  }, [user]);
+  }, [user, attempt]);
 
   const has = useCallback(
     (movieId) => items.some((item) => item.movieId === movieId),
@@ -69,6 +76,7 @@ export function useWatchlist() {
       const saved = items.some((item) => item.movieId === film.movieId);
 
       markPending(film.movieId, true);
+      setFailure({ movieId: null, message: '' });
       try {
         if (saved) {
           await api.delete(
@@ -78,13 +86,24 @@ export function useWatchlist() {
           setItems((current) => current.filter((item) => item.movieId !== film.movieId));
         } else {
           const { data } = await api.post('/watchlist', film, await authHeaders(user));
-          // A duplicate press returns no item; the list already holds it.
-          if (data.item) setItems((current) => [data.item, ...current]);
+          // The server answers without an item when the film was already
+          // saved, which this list may not know if it failed to load.
+          setItems((current) => [
+            data.item || film,
+            ...current.filter((item) => item.movieId !== film.movieId),
+          ]);
         }
-        setError('');
         return true;
       } catch (err) {
-        setError(readableError(err, 'Could not update your watchlist.'));
+        // Removed already, in another tab: what was asked for is true.
+        if (saved && err?.response?.status === 404) {
+          setItems((current) => current.filter((item) => item.movieId !== film.movieId));
+          return true;
+        }
+        setFailure({
+          movieId: film.movieId,
+          message: readableError(err, 'Could not update your watchlist.'),
+        });
         return false;
       } finally {
         markPending(film.movieId, false);
@@ -97,6 +116,8 @@ export function useWatchlist() {
     items,
     loading,
     error,
+    retry: () => setAttempt((n) => n + 1),
+    failureFor: (movieId) => (failure.movieId === movieId ? failure.message : ''),
     has,
     toggle,
     isPending: (movieId) => pending.has(movieId),

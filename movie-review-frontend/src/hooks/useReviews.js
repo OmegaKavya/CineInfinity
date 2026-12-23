@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, authHeaders, readableError } from '../api/client';
+import { getAwake } from '../api/awake';
+import { nextRows } from '../lib/nextRows';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -22,6 +24,21 @@ import { useAuth } from '../context/AuthContext';
  * same cancellation guard used in the search hook.
  */
 const PAGE_SIZE = 10;
+const LONGEST_COMMENT = 2000;
+const NOTHING = { total: 0, average: null, hasMore: false };
+
+/** What is wrong with a draft, in words, or '' when the server would take it. */
+function problemWith({ rating, comment }) {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 10) {
+    return 'Give a rating that is a whole number from 1 to 10.';
+  }
+  const { length } = comment.trim();
+  if (!length) return 'Write something before posting.';
+  if (length > LONGEST_COMMENT) {
+    return `A review can be up to ${LONGEST_COMMENT.toLocaleString('en')} characters. This one is ${length.toLocaleString('en')}.`;
+  }
+  return '';
+}
 
 export function useReviews(movieId, film) {
   const { user } = useAuth();
@@ -29,24 +46,28 @@ export function useReviews(movieId, film) {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  // Kept apart from the other errors: a list that did not load is not an
+  // empty one, and can be asked for again.
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   // The film's average and how many reviews exist in total, which the server
   // now computes over every row rather than over the page in hand.
-  const [summary, setSummary] = useState({ total: 0, average: null, hasMore: false });
-  const page = useRef(1);
+  const [summary, setSummary] = useState(NOTHING);
+
+  const path = movieId ? `/reviews/${encodeURIComponent(movieId)}` : null;
 
   useEffect(() => {
-    if (!movieId) {
+    setLoadError('');
+    if (!path) {
       setReviews([]);
-      setSummary({ total: 0, average: null, hasMore: false });
+      setSummary(NOTHING);
       return undefined;
     }
 
     let current = true;
-    page.current = 1;
     setLoading(true);
 
-    api
-      .get(`/reviews/${encodeURIComponent(movieId)}`, { params: { page: 1, limit: PAGE_SIZE } })
+    getAwake(path, { params: { page: 1, limit: PAGE_SIZE } })
       .then(({ data }) => {
         if (!current) return;
         setReviews(data.items || []);
@@ -57,7 +78,7 @@ export function useReviews(movieId, film) {
         });
       })
       .catch((err) => {
-        if (current) setError(readableError(err, 'Could not load reviews.'));
+        if (current) setLoadError(readableError(err, 'Could not load reviews.'));
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -66,43 +87,60 @@ export function useReviews(movieId, film) {
     return () => {
       current = false;
     };
-  }, [movieId]);
+  }, [path, attempt]);
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   /**
-   * Append the next page.
+   * Bring the count and the average up to date after a change.
    *
-   * Appending rather than replacing, and guarded against a second press
-   * while one is already in flight, which would otherwise request the same
-   * page twice and show every review on it twice.
+   * Only the server can say what the average is, since it covers rows that are
+   * not loaded here. If it cannot be asked, no average is better than the one
+   * from before the change.
    */
+  const refreshSummary = useCallback(async () => {
+    if (loadError) {
+      reload();
+      return;
+    }
+    try {
+      const { data } = await api.get(path, { params: { page: 1, limit: 1 } });
+      setSummary((s) => ({ ...s, total: data.total ?? s.total, average: data.average ?? null }));
+    } catch {
+      setSummary((s) => ({ ...s, average: null }));
+    }
+  }, [path, loadError, reload]);
+
+  /** Append the next page, guarded against a second press while one is in flight. */
   const loadMore = useCallback(async () => {
-    if (!movieId || loadingMore || !summary.hasMore) return;
+    if (!path || loadingMore || !summary.hasMore) return;
     setLoadingMore(true);
     try {
-      const next = page.current + 1;
-      const { data } = await api.get(`/reviews/${encodeURIComponent(movieId)}`, {
-        params: { page: next, limit: PAGE_SIZE },
-      });
-      page.current = next;
-      setReviews((current) => {
-        // A review written since the first page loaded shifts everything down
-        // one, so the same row can arrive on two pages. Keyed by id, the
-        // duplicate is dropped instead of rendering twice.
-        const seen = new Set(current.map((r) => r._id));
-        return [...current, ...(data.items || []).filter((r) => !seen.has(r._id))];
-      });
-      setSummary((s) => ({ ...s, hasMore: Boolean(data.hasMore), total: data.total ?? s.total }));
+      const { rows, hasMore, total } = await nextRows(reviews, PAGE_SIZE, async (page) =>
+        (await api.get(path, { params: { page, limit: PAGE_SIZE } })).data
+      );
+      setReviews((current) => [...current, ...rows]);
+      setSummary((s) => ({ ...s, hasMore: Boolean(hasMore), total: total ?? s.total }));
+      setError('');
     } catch (err) {
       setError(readableError(err, 'Could not load more reviews.'));
     } finally {
       setLoadingMore(false);
     }
-  }, [movieId, loadingMore, summary.hasMore]);
+  }, [path, loadingMore, summary.hasMore, reviews]);
 
+  /**
+   * Post a review.
+   *
+   * @returns {Promise<true|false|object>} true once stored, false when it was
+   *   not, or the review this person already wrote here, which is what the
+   *   server answers a second one with
+   */
   const add = useCallback(
     async ({ rating, comment }) => {
-      if (!comment.trim()) {
-        setError('Write something before posting.');
+      const problem = problemWith({ rating, comment });
+      if (problem) {
+        setError(problem);
         return false;
       }
       try {
@@ -112,8 +150,8 @@ export function useReviews(movieId, film) {
             movieId,
             rating,
             comment,
-            // Carried so feeds and the decade breakdown can render without
-            // one upstream call per row.
+            // For a server that stores what it is sent. A newer one looks the
+            // film up itself.
             title: film?.Title,
             year: film?.Year,
             poster: film?.Poster && film.Poster !== 'N/A' ? film.Poster : undefined,
@@ -123,17 +161,30 @@ export function useReviews(movieId, film) {
         setReviews((current) => [data.review, ...current]);
         setSummary((s) => ({ ...s, total: s.total + 1 }));
         setError('');
+        refreshSummary();
         return true;
       } catch (err) {
+        const { code, review } = err?.response?.data || {};
+        if (code === 'ALREADY_REVIEWED' && review) {
+          setReviews((current) => [review, ...current.filter((r) => r._id !== review._id)]);
+          setError('You have already reviewed this film. Save to replace what you wrote then.');
+          refreshSummary();
+          return review;
+        }
         setError(readableError(err, 'Could not post that review.'));
         return false;
       }
     },
-    [movieId, user, film]
+    [movieId, user, film, refreshSummary]
   );
 
   const edit = useCallback(
     async (reviewId, { rating, comment }) => {
+      const problem = problemWith({ rating, comment });
+      if (problem) {
+        setError(problem);
+        return false;
+      }
       try {
         const { data } = await api.put(
           `/reviews/${reviewId}`,
@@ -144,29 +195,35 @@ export function useReviews(movieId, film) {
           current.map((review) => (review._id === reviewId ? data.review : review))
         );
         setError('');
+        refreshSummary();
         return true;
       } catch (err) {
         setError(readableError(err, 'Could not save that change.'));
         return false;
       }
     },
-    [user]
+    [user, refreshSummary]
   );
 
   const remove = useCallback(
     async (reviewId) => {
       try {
         await api.delete(`/reviews/${reviewId}`, await authHeaders(user));
-        setReviews((current) => current.filter((review) => review._id !== reviewId));
-        setSummary((s) => ({ ...s, total: Math.max(0, s.total - 1) }));
-        setError('');
-        return true;
       } catch (err) {
-        setError(readableError(err, 'Could not delete that review.'));
-        return false;
+        // Not there means already deleted, in another tab or by an earlier
+        // press whose reply was lost.
+        if (err?.response?.status !== 404) {
+          setError(readableError(err, 'Could not delete that review.'));
+          return false;
+        }
       }
+      setReviews((current) => current.filter((review) => review._id !== reviewId));
+      setSummary((s) => ({ ...s, total: Math.max(0, s.total - 1) }));
+      setError('');
+      refreshSummary();
+      return true;
     },
-    [user]
+    [user, refreshSummary]
   );
 
   /** Whether the signed-in user wrote this review, for showing edit controls. */
@@ -176,7 +233,7 @@ export function useReviews(movieId, film) {
   );
 
   return {
-    reviews, loading, loadingMore, error, add, edit, remove, isMine, loadMore,
+    reviews, loading, loadingMore, error, loadError, reload, add, edit, remove, isMine, loadMore,
     total: summary.total,
     average: summary.average,
     hasMore: summary.hasMore,

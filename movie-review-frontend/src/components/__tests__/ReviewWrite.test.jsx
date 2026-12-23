@@ -14,7 +14,9 @@ const hook = vi.hoisted(() => ({
   remove: vi.fn(),
   reviews: [],
   error: '',
+  loadError: '',
   loading: false,
+  reload: vi.fn(),
 }));
 
 vi.mock('../../context/AuthContext', () => ({
@@ -26,6 +28,8 @@ vi.mock('../../hooks/useReviews', () => ({
     reviews: hook.reviews,
     loading: hook.loading,
     error: hook.error,
+    loadError: hook.loadError,
+    reload: hook.reload,
     add: hook.add,
     edit: hook.edit,
     remove: hook.remove,
@@ -50,6 +54,7 @@ beforeEach(() => {
   state.user = { uid: 'me', displayName: 'Kavya' };
   hook.reviews = [];
   hook.error = '';
+  hook.loadError = '';
   hook.loading = false;
   hook.add.mockReset();
   hook.edit.mockReset();
@@ -85,6 +90,30 @@ describe('composing a review', () => {
     const rating = screen.getByLabelText(/rating/i);
     expect(rating).toHaveAttribute('min', '1');
     expect(rating).toHaveAttribute('max', '10');
+  });
+
+  it('sends one review however often the button is pressed', async () => {
+    hook.add.mockReturnValue(new Promise(() => {}));
+    render(<ReviewSection movieId="tt1" />);
+    await userEvent.click(screen.getByRole('button', { name: /add a review/i }));
+    await userEvent.type(screen.getByLabelText(/your review/i), 'Once.');
+    await userEvent.dblClick(screen.getByRole('button', { name: /post review/i }));
+    expect(hook.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns a second review of a film into an edit of the first, keeping what was typed', async () => {
+    hook.add.mockImplementation(async () => {
+      hook.reviews = [mine];
+      return mine;
+    });
+    render(<ReviewSection movieId="tt1" />);
+    await userEvent.click(screen.getByRole('button', { name: /add a review/i }));
+    await userEvent.type(screen.getByLabelText(/your review/i), 'Second thoughts.');
+    await userEvent.click(screen.getByRole('button', { name: /post review/i }));
+
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/your review/i)).toHaveValue('Second thoughts.');
+    expect(screen.queryByRole('button', { name: /add a review/i })).toBeNull();
   });
 
   it('can be cancelled without posting', async () => {
@@ -149,6 +178,23 @@ describe('editing and deleting', () => {
   });
 });
 
+describe('deleting', () => {
+  it('asks first, and sends one request', async () => {
+    hook.reviews = [mine];
+    hook.remove.mockReturnValue(new Promise(() => {}));
+    render(<ReviewSection movieId="tt1" />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(hook.remove).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Delete for good' }));
+    expect(hook.remove).toHaveBeenCalledTimes(1);
+    expect(hook.remove).toHaveBeenCalledWith('r1');
+  });
+});
+
 describe('states', () => {
   it('reports an error without hiding the reviews', () => {
     hook.reviews = [mine];
@@ -156,6 +202,15 @@ describe('states', () => {
     render(<ReviewSection movieId="tt1" />);
     expect(screen.getByRole('alert')).toHaveTextContent('Could not save that.');
     expect(screen.getByText(mine.comment)).toBeInTheDocument();
+  });
+
+  it('does not call a list that failed to load empty, and can load it again', async () => {
+    hook.loadError = 'The server is not answering.';
+    render(<ReviewSection movieId="tt1" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('The server is not answering.');
+    expect(screen.queryByText(/no reviews yet/i)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(hook.reload).toHaveBeenCalled();
   });
 
   it('says so when there is nothing to show', () => {

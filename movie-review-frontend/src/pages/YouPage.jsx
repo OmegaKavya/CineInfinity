@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom';
-import { useEffect, useState } from 'react';
 import Signal from '../components/Signal';
 import PosterImage from '../components/PosterImage';
+import ShowMore from '../components/ShowMore';
 import { useAuth } from '../context/AuthContext';
 import { useWatchlistContext } from '../context/WatchlistContext';
-import { api, authHeaders, readableError } from '../api/client';
+import { authHeaders } from '../api/client';
+import { getAwake } from '../api/awake';
+import { useReviewPages } from '../hooks/useReviewPages';
 
 /**
  * The signed-in half of the app, and the only part that needs an account.
@@ -15,31 +17,12 @@ import { api, authHeaders, readableError } from '../api/client';
  */
 export default function YouPage() {
   const { user, signIn, signingIn } = useAuth();
-  const { items: watchlist, loading: watchlistLoading } = useWatchlistContext();
-  const [mine, setMine] = useState({ items: [], total: 0, loading: true, error: '' });
-
-  useEffect(() => {
-    if (!user) return undefined;
-    let current = true;
-
-    (async () => {
-      try {
-        const { data } = await api.get('/reviews/me/reviews', {
-          ...(await authHeaders(user)),
-          params: { limit: 20 },
-        });
-        if (current) setMine({ items: data.items, total: data.total, loading: false, error: '' });
-      } catch (err) {
-        if (current) {
-          setMine((s) => ({ ...s, loading: false, error: readableError(err, 'Could not load your reviews.') }));
-        }
-      }
-    })();
-
-    return () => {
-      current = false;
-    };
-  }, [user]);
+  const watchlist = useWatchlistContext();
+  const mine = useReviewPages(
+    user,
+    async (page) => getAwake('/reviews/me/reviews', { ...(await authHeaders(user)), params: page }),
+    'Could not load your reviews.'
+  );
 
   if (!user) {
     return (
@@ -63,14 +46,22 @@ export default function YouPage() {
 
       <section className="you-section">
         <h2>Your watchlist</h2>
-        {watchlistLoading && <p className="signal__status">Loading…</p>}
-        {!watchlistLoading && watchlist.length === 0 && (
+        {watchlist.loading && <p className="signal__status">Loading…</p>}
+        {watchlist.error && (
+          <p className="error-text" role="alert">
+            {watchlist.error}{' '}
+            <button type="button" className="catalogue__reset" onClick={watchlist.retry}>
+              Try again
+            </button>
+          </p>
+        )}
+        {!watchlist.loading && !watchlist.error && watchlist.items.length === 0 && (
           <p className="signal__status">
             Nothing saved yet. Open a film and press Watchlist.
           </p>
         )}
         <ul className="you-grid">
-          {watchlist.map((item) => (
+          {watchlist.items.map((item) => (
             <li key={item.movieId}>
               <Link to={`/film/${item.movieId}`} className="you-grid__item">
                 <PosterImage
@@ -104,6 +95,7 @@ export default function YouPage() {
             </li>
           ))}
         </ul>
+        <ShowMore list={mine} />
       </section>
     </div>
   );

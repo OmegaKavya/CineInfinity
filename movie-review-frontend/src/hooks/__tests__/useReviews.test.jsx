@@ -22,6 +22,7 @@ vi.mock('../../api/client', () => ({
     return { headers: { Authorization: 'Bearer test-token' } };
   }),
   readableError: (err, fallback) => err?.response?.data?.error || fallback,
+  looksAsleep: () => false,
 }));
 
 vi.mock('../../context/AuthContext', () => ({
@@ -82,7 +83,7 @@ describe('loading', () => {
   it('reports a failed load without throwing', async () => {
     api.get.mockRejectedValue(new Error('network'));
     const { result } = renderHook(() => useReviews('tt1'));
-    await waitFor(() => expect(result.current.error).toBeTruthy());
+    await waitFor(() => expect(result.current.loadError).toBeTruthy());
     expect(result.current.reviews).toEqual([]);
   });
 });
@@ -204,6 +205,72 @@ describe('editing and removing', () => {
 
     expect(result.current.reviews).toHaveLength(1);
     expect(result.current.error).toBeTruthy();
+  });
+});
+
+describe('the count and the average', () => {
+  const change = async (act_) => {
+    const { result } = renderHook(() => useReviews('tt1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => { await act_(result.current); });
+    return result;
+  };
+  const summary = ({ current }) => ({ total: current.total, average: current.average });
+
+  it('follow every kind of change, as the server counts them', async () => {
+    api.post.mockResolvedValue({ data: { review: { ...existing, _id: 'r2' } } });
+    api.put.mockResolvedValue({ data: { review: { ...existing, rating: 2 } } });
+    api.delete.mockResolvedValue({});
+    for (const [act_, total, average] of [
+      [(r) => r.add({ rating: 9, comment: 'x' }), 2, 8.5],
+      [(r) => r.edit('r1', { rating: 2, comment: 'x' }), 1, 2],
+      [(r) => r.remove('r1'), 0, null],
+    ]) {
+      api.get.mockReset()
+        .mockResolvedValueOnce({ data: { items: [existing], total: 1, average: 7, hasMore: false } })
+        .mockResolvedValue({ data: { items: [], total, average } });
+      expect(summary(await change(act_))).toEqual({ total, average });
+      cleanup();
+    }
+  });
+
+  it('show no average rather than an old one when the server cannot be asked', async () => {
+    api.delete.mockResolvedValue({});
+    api.get.mockReset()
+      .mockResolvedValueOnce({ data: { items: [existing], total: 3, average: 7, hasMore: false } })
+      .mockRejectedValue(new Error('network'));
+    expect(summary(await change((r) => r.remove('r1')))).toEqual({ total: 2, average: null });
+  });
+});
+
+describe('what the server would refuse', () => {
+  it('is explained before it is sent', async () => {
+    const { result } = renderHook(() => useReviews('tt1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    for (const [draft, message] of [
+      [{ rating: 11, comment: 'x' }, /whole number from 1 to 10/],
+      [{ rating: 7.5, comment: 'x' }, /whole number from 1 to 10/],
+      [{ rating: 7, comment: 'x'.repeat(2001) }, /up to 2,000 characters. This one is 2,001/],
+    ]) {
+      await act(async () => { expect(await result.current.add(draft)).toBe(false); });
+      expect(result.current.error).toMatch(message);
+      await act(async () => { expect(await result.current.edit('r1', draft)).toBe(false); });
+      expect(result.current.error).toMatch(message);
+    }
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it('hands back the review already written when a second one is refused', async () => {
+    const earlier = { ...existing, _id: 'r0', comment: 'From page nine.' };
+    api.post.mockRejectedValue({ response: { status: 409, data: { code: 'ALREADY_REVIEWED', review: earlier } } });
+    const { result } = renderHook(() => useReviews('tt1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let returned;
+    await act(async () => { returned = await result.current.add({ rating: 9, comment: 'x' }); });
+    expect(returned).toEqual(earlier);
+    expect(result.current.reviews.map((r) => r._id)).toEqual(['r0', 'r1']);
   });
 });
 

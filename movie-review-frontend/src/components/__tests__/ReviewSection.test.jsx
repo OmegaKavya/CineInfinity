@@ -56,11 +56,13 @@ describe('ReviewSection', () => {
 
   it('labels both rating fields in plain words, with no dash a visitor sees', () => {
     // Both labels put an en dash between 1 and 10, the last one on the site.
-    state.user = { uid: 'other', displayName: 'Someone' };
-    const { container } = render(<ReviewSection movieId="tt0110357" />);
-    fireEvent.click(screen.getByRole('button', { name: /add a review/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(screen.getAllByLabelText('Rating (1 to 10)')).toHaveLength(2);
-    expect(container.textContent).not.toMatch(/[\u2013\u2014]/);
+    for (const [uid, opens] of [['me', 'Add a review'], ['other', 'Edit']]) {
+      state.user = { uid, displayName: 'Someone' };
+      const { container } = render(<ReviewSection movieId="tt0110357" />);
+      fireEvent.click(screen.getByRole('button', { name: opens }));
+      expect(screen.getByLabelText('Rating (1 to 10)')).toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/[\u2013\u2014]/);
+      cleanup();
+    }
   });
 });

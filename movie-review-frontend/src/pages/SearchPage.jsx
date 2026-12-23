@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, readableError } from '../api/client';
+import ShowMore from '../components/ShowMore';
+import { getAwake } from '../api/awake';
+import { useReviewPages } from '../hooks/useReviewPages';
 
 /**
  * Search across what people wrote, rather than across film titles.
@@ -13,34 +15,14 @@ export default function SearchPage() {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') || '';
   const [draft, setDraft] = useState(query);
-  const [state, setState] = useState({ items: [], total: 0, loading: false, error: '' });
+  const wanted = query.trim().length >= 2 ? query : '';
+  const found = useReviewPages(
+    wanted,
+    (page) => getAwake('/reviews/search', { params: { q: wanted, ...page } }),
+    'Search failed.'
+  );
 
   useEffect(() => setDraft(query), [query]);
-
-  useEffect(() => {
-    if (query.trim().length < 2) {
-      setState({ items: [], total: 0, loading: false, error: '' });
-      return undefined;
-    }
-
-    let current = true;
-    setState((s) => ({ ...s, loading: true }));
-
-    api
-      .get('/reviews/search', { params: { q: query, limit: 20 } })
-      .then(({ data }) => {
-        if (current) setState({ items: data.items, total: data.total, loading: false, error: '' });
-      })
-      .catch((err) => {
-        if (current) {
-          setState({ items: [], total: 0, loading: false, error: readableError(err, 'Search failed.') });
-        }
-      });
-
-    return () => {
-      current = false;
-    };
-  }, [query]);
 
   return (
     <section className="search-page">
@@ -66,19 +48,19 @@ export default function SearchPage() {
         <button type="submit">Search</button>
       </form>
 
-      {state.loading && <p className="signal__status">Searching…</p>}
-      {state.error && <p className="error-text" role="alert">{state.error}</p>}
+      {found.loading && <p className="signal__status">Searching…</p>}
+      {found.error && <p className="error-text" role="alert">{found.error}</p>}
 
-      {!state.loading && query.trim().length >= 2 && (
+      {wanted && !found.loading && !(found.error && !found.items.length) && (
         <p className="signal__status">
-          {state.total === 0
+          {found.total === 0
             ? `Nothing mentions "${query}" yet.`
-            : `${state.total} review${state.total === 1 ? '' : 's'} mention "${query}".`}
+            : `${found.total} review${found.total === 1 ? '' : 's'} mention "${query}".`}
         </p>
       )}
 
       <ul className="search-page__results">
-        {state.items.map((review) => (
+        {found.items.map((review) => (
           <li key={review._id}>
             <Link to={`/film/${review.movieId}`} className="search-page__film">
               {review.title || review.movieId}
@@ -90,6 +72,7 @@ export default function SearchPage() {
           </li>
         ))}
       </ul>
+      <ShowMore list={found} />
     </section>
   );
 }

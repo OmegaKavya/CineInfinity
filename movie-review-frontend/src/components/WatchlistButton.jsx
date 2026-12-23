@@ -10,7 +10,7 @@ import { useWatchlistContext } from '../context/WatchlistContext';
  */
 export default function WatchlistButton({ film, compact = false }) {
   const { user, signIn } = useAuth();
-  const { has, toggle, isPending } = useWatchlistContext();
+  const { has, toggle, isPending, failureFor } = useWatchlistContext();
 
   if (!user) {
     return (
@@ -26,16 +26,20 @@ export default function WatchlistButton({ film, compact = false }) {
 
   const saved = has(film.movieId);
   const busy = isPending(film.movieId);
+  const failure = failureFor(film.movieId);
 
   return (
-    <button
-      type="button"
-      className={`watchlist-button ${saved ? 'is-saved' : ''} ${compact ? 'is-compact' : ''}`}
-      onClick={() => toggle(film)}
-      disabled={busy}
-      aria-pressed={saved}
-    >
-      {busy ? 'Saving…' : saved ? '✓ On your watchlist' : '+ Watchlist'}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`watchlist-button ${saved ? 'is-saved' : ''} ${compact ? 'is-compact' : ''}`}
+        onClick={() => toggle(film)}
+        disabled={busy}
+        aria-pressed={saved}
+      >
+        {busy ? 'Saving…' : saved ? '✓ On your watchlist' : '+ Watchlist'}
+      </button>
+      {failure && <p className="error-text" role="alert">{failure}</p>}
+    </>
   );
 }

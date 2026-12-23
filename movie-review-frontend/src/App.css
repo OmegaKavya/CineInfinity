@@ -233,11 +233,24 @@ body.dark-mode .navbar-search {
   align-items: center;
 }
 
+.profile-button {
+  flex: none;
+  padding: 0;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: none;
+  line-height: 0;
+}
+
+.profile-button:hover {
+  transform: none;
+  box-shadow: none;
+}
+
 .profile-pic {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  margin-right: 10px;
   border: 2px solid #ff007f;
 }
 
@@ -522,9 +535,12 @@ body.dark-mode .navbar-search {
   box-shadow: 0 0 15px #ff007f;
 }
 
-/* Reviews List */
-.reviews-list {
-  margin-top: 20px;
+/* A long link in a review breaks across lines instead of widening the page. */
+.review-item,
+.you-reviews li,
+.you-grid__title,
+.search-page__results li {
+  overflow-wrap: anywhere;
 }
 
 .review-item {
@@ -546,8 +562,13 @@ body.dark-mode .navbar-search {
 
 .review-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 10px;
+}
+
+.review-actions__question {
+  flex-basis: 100%;
 }
 
 .review-actions button {
@@ -637,6 +658,11 @@ body.dark-mode .navbar-search {
 .add-review-button:hover {
   transform: scale(1.1);
   box-shadow: 0 0 15px #ff007f;
+}
+
+/* Stands where the add button does, for someone who has nothing to add. */
+.reviews-own {
+  margin-bottom: 20px;
 }
 
 /* Buttons */
@@ -1194,6 +1220,7 @@ button:hover {
 }
 
 .hero-dot {
+  position: relative;
   width: 26px;
   height: 3px;
   border: none;
@@ -1201,6 +1228,13 @@ button:hover {
   cursor: pointer;
   background: rgba(255, 255, 255, 0.28);
   transition: background 0.25s var(--ease-out), width 0.25s var(--ease-out);
+}
+
+/* The bar is three pixels tall; this is what a finger or pointer can hit. */
+.hero-dot::before {
+  content: '';
+  position: absolute;
+  inset: -12px -0.22rem;
 }
 
 .hero-dot:hover {
