@@ -27,7 +27,7 @@ flowchart LR
 
     API --> CORS[Origin allowlist]
     API --> RL[Rate limiter: 300/15min, 20/15min on auth, 120/15min on AniList, 60/15min on AniList title searches]
-    API --> CACHE[TTL cache with single-flight]
+    API --> CACHE[TTL cache with single-flight, 400 uncached OMDb lookups a day per caller]
 
     CACHE --> OMDB[OMDb: film details]
     CACHE --> TMDB[TMDb: catalogues]
@@ -67,10 +67,13 @@ Express 5. Literal routes are declared before parameterised ones, and `test/rout
 - `cache.js` is a TTL cache with single-flight: concurrent misses on one key share a single upstream call, and failures are never cached.
 - `signal.js` computes the rating profile described in §4.
 - `serviceAccount.js` loads the Firebase credential from the environment or a local file, accepting base64 because dashboards mangle newlines in PEM keys.
+- `films.js` is the OMDb client, its cache and the daily share one caller may spend.
 - `anilistQueries.js` holds the only GraphQL documents the server will forward.
 
 ### Persistence Layer (`models/`)
-Mongoose over MongoDB. Reviews carry a denormalised copy of the film's title, year and poster, so a feed of twenty reviews costs zero upstream calls against a quota the cache exists to protect. Watchlists are unique on `(userId, movieId)` in the database, so a double press is absorbed rather than racing.
+Mongoose over MongoDB. Reviews carry a denormalised copy of the film's title, year and poster, so a feed of twenty reviews costs zero upstream calls against a quota the cache exists to protect. That copy is taken from the server's own OMDb lookup, never from the request, because feeds show it to everyone. While OMDb cannot answer, the review is stored without it and the feeds fill it in from the cache once the film has been looked up.
+
+Reviews and watchlists are unique on `(userId, movieId)`. A second review is answered with a 409 carrying the first, which the page opens for editing. `lib/reviewIndex.js` builds the review index after connecting and only logs if stored duplicates prevent it. Until those are removed, averages, trending and Your Signal count each person once, by their latest rating.
 
 ---
 
@@ -122,13 +125,15 @@ Both the Firebase credential and the Mongo connection previously called `process
 
 `GET /health` returns 200 when every subsystem is up and 503 otherwise, naming which subsystem is down and its state; the reason goes to the server log, not the public response, because a database error can name the cluster.
 
-**AniList is proxied, not called from the browser.** It rate-limits per client IP; from the browser the client is the visitor, and the refusal arrives as an opaque CORS error because a 429 carries no CORS headers. Proxied, it is one budget, cached for an hour across all viewers, and only four named operations are forwarded so the server is not an open GraphQL relay.
+**AniList is proxied, not called from the browser.** It rate-limits per client IP; from the browser the client is the visitor, and the refusal arrives as an opaque CORS error because a 429 carries no CORS headers. Proxied, it is one budget, cached for an hour across all viewers, and only five named operations are forwarded, each with only the variables it reads, so the server is not an open GraphQL relay.
+
+AniList allows a number of requests a minute, whatever each one asks for. `collectFranchise` therefore announces each level of the graph before walking it, and the `entries` operation loads up to fifty of them at once: Mobile Suit Gundam, at the 60-entry cap, takes five requests rather than sixty-two. A refusal carries the seconds until the next attempt, and the page waits that long and continues from what it already holds. Against a server without the operation the page falls back to single requests.
 
 ---
 
 ## 6. Quality Assurance
 
-**365 automated tests**: 232 frontend (Vitest), 133 backend (`node:test`).
+**413 automated tests**: 266 frontend (Vitest), 147 backend (`node:test`).
 
 The backend suite includes the review API end to end, real HTTP against real handlers and real Mongoose on an in-memory MongoDB, with only Firebase stubbed. It requires no keys and nothing provisioned.
 
@@ -142,7 +147,7 @@ CI runs both suites, the production build and a dependency audit on every push. 
 
 | Component | Host | Notes |
 |---|---|---|
-| Frontend | Firebase Hosting | `cineinfinity.web.app`; hashed assets cached one year, `index.html` uncached |
+| Frontend | Firebase Hosting | `cineinfinity.web.app`; hashed assets cached one year, every page address revalidated, security headers, content security policy in report-only mode |
 | Backend | Render | Free tier sleeps when idle; first request after a quiet period takes roughly 90 seconds |
 | Database | MongoDB Atlas | |
 | Auth | Firebase Authentication | Google provider; authorised domains must include every host that serves the app |

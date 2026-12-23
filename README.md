@@ -98,13 +98,21 @@ movie-review-backend      Express + MongoDB
 
 Anime data goes through the backend too. AniList needs no key and is the only
 source carrying the relation edges, but it rate-limits per client IP, so the
-browser sends one of four named operations to `POST /api/anilist/graphql` and
+browser sends one of five named operations to `POST /api/anilist/graphql` and
 the server forwards it, caches the answer for an hour and limits each caller
-to 120 requests per 15 minutes, with title searches counted apart at 60. Film data goes through the backend as well,
-which holds the OMDb and TMDb keys.
+to 120 requests per 15 minutes, with title searches counted apart at 60. A
+franchise is read a level at a time, up to fifty entries in one request, since
+AniList counts requests a minute and not entries. If it still refuses, the page
+says how long the wait is and goes on by itself. Film data goes through the
+backend as well, which holds the OMDb and TMDb keys.
 
 Browsing is open. Authentication guards only what it must, which is writing a
 review.
+
+A person has one review per film, and a second is turned into an edit of the
+first. The title and poster stored with it come from the server's own OMDb
+lookup, not from the request, and posters are shown only from the hosts those
+services use.
 
 ### Caching
 
@@ -118,7 +126,8 @@ running server, a catalogue request fell from 530ms to 2.2ms and a search from
 The cache is single-flight, which is what actually protects the quota: ten
 simultaneous requests for a key nobody has asked for make one upstream call,
 not ten. Failures are never cached, so a transient outage is not served to
-everyone for an hour.
+everyone for an hour. The allowance is one number for the whole site, so one
+caller can cause at most 400 uncached lookups a day.
 
 `GET /health` reports the database state and the cache hit rate.
 
@@ -127,8 +136,8 @@ everyone for an hour.
 ## Tests
 
 ```bash
-cd movie-review-frontend && npm test    # 232
-cd movie-review-backend  && npm test    # 133
+cd movie-review-frontend && npm test    # 266
+cd movie-review-backend  && npm test    # 147
 ```
 
 The backend suite includes the review API end to end, real HTTP against real
@@ -157,10 +166,17 @@ the system degrades rather than fails, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 Live at **https://cineinfinity.web.app**.
 
-
 The frontend is a static build on Firebase Hosting. The backend runs on
 Render from `movie-review-backend`, with `npm install` to build and
-`npm start` to run.
+`npm start` to run. `firebase.json` sends the page itself uncached, its hashed
+assets cached for a year, and the security headers, with a content security
+policy that only reports for now.
+
+Reviews have a unique index on person and film, built when the server connects.
+If the database already holds two reviews by one person for one film, the index
+is skipped and logged, the server runs on, and averages count that person once.
+`node scripts/countDuplicateReviews.js` in the backend folder lists such films
+without changing anything.
 
 Three settings, all on the backend service:
 
