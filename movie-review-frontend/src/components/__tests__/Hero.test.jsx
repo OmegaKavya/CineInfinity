@@ -49,14 +49,6 @@ describe('Hero', () => {
     expect(screen.getByText('2020')).toBeInTheDocument();
   });
 
-  it('offers the video on the first screen, signed in or not', () => {
-    for (const signedIn of [false, true]) {
-      render(<Hero search={search} signedIn={signedIn} onSignIn={vi.fn()} />);
-      expect(screen.getByRole('button', { name: /watch how it works/i })).toBeInTheDocument();
-      cleanup();
-    }
-  });
-
   it('asks for the backdrop on show and the next one, not all of them', () => {
     const { container } = render(<Hero search={search} signedIn={false} onSignIn={vi.fn()} />);
     const asked = [...container.querySelectorAll('.hero-slide')].map((s) => s.style.backgroundImage !== '');
@@ -90,10 +82,12 @@ describe('Hero', () => {
     render(<Hero search={search} signedIn={false} onSignIn={vi.fn()} />);
     expect(screen.getByText(/browse freely/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Search')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /watch how it works/i })).toBeInTheDocument();
   });
 
-  it('drops the sign-in prompt once signed in', () => {
+  it('drops only the sign-in prompt once signed in', () => {
     render(<Hero search={search} signedIn onSignIn={vi.fn()} />);
     expect(screen.queryByText(/browse freely/i)).toBeNull();
+    expect(screen.getByRole('button', { name: /watch how it works/i })).toBeInTheDocument();
   });
 });
