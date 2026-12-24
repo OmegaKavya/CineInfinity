@@ -44,6 +44,17 @@
   color: var(--ink-dim);
 }
 
+.sig-name a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.sig-name a:hover {
+  color: var(--ink);
+}
+
 .sig-note {
   margin: 0.2rem 0 0;
   font-size: 0.7rem;

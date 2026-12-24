@@ -68,7 +68,7 @@ export default function Signature({ label = "Kavya Aggarwal", note }) {
         </defs>
         <path d={PATH} className="sig-path" stroke="url(#sig-grad-cine)" />
       </svg>
-      <p className="sig-name">{label}</p>
+      <p className="sig-name"><a href="https://aggarwalkavya.web.app">{label}</a></p>
       {note && <p className="sig-note">{note}</p>}
     </div>
   );
