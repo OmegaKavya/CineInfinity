@@ -52,6 +52,30 @@
   .site-video__open:hover b { text-decoration: underline; text-underline-offset: 4px; }
 }
 
+/* In the hero, over a dark picture in both themes. */
+.hero-video {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  margin: 0 0 0.9rem;
+  padding: 0 1.1rem 0 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.hero-video svg { flex: none; }
+.hero-video span { font-weight: 400; opacity: 0.85; }
+.hero-video:hover { transform: none; box-shadow: none; border-color: #fff; background: rgba(8, 8, 10, 0.75); }
+.hero-video:focus-visible { outline: 2px solid #ff5ca8; outline-offset: 2px; }
+@media (max-width: 360px) {
+  .hero-video { gap: 0.3rem; padding: 0 0.8rem 0 0.6rem; font-size: 0.85rem; white-space: nowrap; }
+}
+
 /* ---- dialog ---- */
 
 html:has(.site-video__dialog[open]) { overflow: hidden; }

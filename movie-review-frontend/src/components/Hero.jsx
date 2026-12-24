@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { heroImages } from '../data/heroImages';
 import { onTabKeys } from '../lib/tabKeys';
 import SearchBar from './SearchBar';
+import SiteVideo from './SiteVideo';
 
 /**
  * The hero: a full-bleed crossfading backdrop with the search over it.
@@ -106,6 +107,8 @@ export default function Hero({ search, signedIn, onSignIn, intervalMs = 6000 }) 
             {search.searching ? 'Searching…' : 'Find'}
           </button>
         </div>
+
+        <SiteVideo button />
 
         {!signedIn && (
           <p className="hero-note">
