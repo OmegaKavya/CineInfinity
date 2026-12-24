@@ -147,7 +147,7 @@ CI runs both suites, the production build and a dependency audit on every push. 
 
 | Component | Host | Notes |
 |---|---|---|
-| Frontend | Firebase Hosting | `cineinfinity.web.app`; hashed assets cached one year, every page address revalidated, security headers, content security policy in report-only mode |
+| Frontend | Firebase Hosting | `cineinfinity.web.app`; hashed assets cached one year, every page address revalidated, security headers, content security policy |
 | Backend | Render | Free tier sleeps when idle; first request after a quiet period takes roughly 90 seconds |
 | Database | MongoDB Atlas | |
 | Auth | Firebase Authentication | Google provider; authorised domains must include every host that serves the app |
